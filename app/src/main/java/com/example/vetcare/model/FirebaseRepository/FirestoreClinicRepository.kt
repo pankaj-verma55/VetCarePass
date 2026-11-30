@@ -1,6 +1,7 @@
 package com.example.vetcare.model.FirebaseRepository
 
 import com.example.vetcare.model.data.FirestoreClinicItem
+import com.example.vetcare.model.data.PetFoodItem
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,36 @@ class FirestoreClinicRepository(
         }
 
         awaitClose { registration.remove() }
+    }
+
+    fun getVeterinaryClinics(): Flow<Result<List<FirestoreClinicItem>>> = callbackFlow {
+        val listener = db.collection("clinics") // Match your Firestore collection name
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+                val clinics = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(FirestoreClinicItem::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(Result.success(clinics))
+            }
+        awaitClose { listener.remove() }
+    }
+
+    fun getPetFoodItems(): Flow<Result<List<PetFoodItem>>> = callbackFlow {
+        val listener = db.collection("pet_food") // Match your Firestore collection name
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+                val items = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(PetFoodItem::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(Result.success(items))
+            }
+        awaitClose { listener.remove() }
     }
 
     // Save a clinic / place reference to Firestore (No Auth required)

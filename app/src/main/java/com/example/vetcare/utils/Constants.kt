@@ -9,4 +9,6 @@ sealed class Screen(val route: String) {
         fun createRoute(vetId: String) = "appointment/$vetId"
     }
     data object AddClinic : Screen("add_clinic")
+    data object VetService : Screen("vet_service")
+    data object FoodService : Screen("food_service")
 }

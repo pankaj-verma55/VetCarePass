@@ -45,7 +45,6 @@ import com.example.vetcare.R
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.model.data.ServiceCategory
-import com.example.vetcare.model.data.VetDoctor
 import com.example.vetcare.ui.theme.*
 import com.example.vetcare.utils.IntentUtils
 
@@ -63,7 +62,9 @@ fun DashBoardScreen(
     onSeeAllServicesClick: () -> Unit = {},
     onSeeAllVeterinaryClick: () -> Unit = {},
     onDoctorClick: (FirestoreClinicItem) -> Unit = {},
-    onAddDoctor: () -> Unit = {}
+    onAddDoctor: () -> Unit = {},
+    onVetService: () -> Unit = {},
+    onFoodService: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     LaunchedEffect(Unit) {
@@ -296,7 +297,7 @@ fun DashBoardScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(uiState.services, key = { it.id }) { service ->
-                                ServiceItem(service)
+                                ServiceItem(service, onVetService = onVetService, onFoodService = onFoodService)
                             }
                         }
                     }
@@ -530,10 +531,20 @@ private fun SectionHeader(title: String, onSeeAllClick: () -> Unit) {
 }
 
 @Composable
-private fun ServiceItem(service: ServiceCategory) {
+private fun ServiceItem(
+    service: ServiceCategory,
+    onVetService: () -> Unit,
+    onFoodService: () -> Unit
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { }
+        modifier = Modifier.clickable {
+            if(service.id == "1") {
+                onVetService()
+            } else if(service.id == "2") {
+                onFoodService()
+            }
+        }
     ) {
         Surface(
             modifier = Modifier.size(68.dp),

@@ -42,6 +42,7 @@ data class FirestoreClinicItem(
     val direction: String = "",
     val avatarBgHex: String = "#DDE7F0",
     val imageUrl: String = "",
+    val isOpen: Boolean = true,
     val experience: String = "-",
     val about: String = "-",
     val openDays: String = "Monday - Saturday",
