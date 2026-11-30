@@ -14,4 +14,5 @@ sealed class Screen(val route: String) {
     data object PharmacyService : Screen("pharmacy_service")
     data object BoardingService : Screen("boarding_service")
     data object GroomingService : Screen("grooming_service")
+    data object Notification : Screen("notifications_Screen")
 }

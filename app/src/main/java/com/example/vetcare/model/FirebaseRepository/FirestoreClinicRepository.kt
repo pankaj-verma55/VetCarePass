@@ -3,12 +3,15 @@ package com.example.vetcare.model.FirebaseRepository
 import com.example.vetcare.model.data.BoardingFacilityItem
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.model.data.GroomingSalonItem
+import com.example.vetcare.model.data.NotificationItem
 import com.example.vetcare.model.data.PetFoodItem
 import com.example.vetcare.model.data.PharmacyItem
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 
 class FirestoreClinicRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -105,6 +108,35 @@ class FirestoreClinicRepository(
                 trySend(Result.success(salons))
             }
         awaitClose { listener.remove() }
+    }
+
+    fun getNotifications(): Flow<Result<List<NotificationItem>>> = callbackFlow {
+        val listener = db.collection("notifications")
+            .orderBy("id", Query.Direction.DESCENDING) // Or order by a true Timestamp field
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+                val items = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(NotificationItem::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(Result.success(items))
+            }
+        awaitClose { listener.remove() }
+    }
+
+    suspend fun markAllAsRead() {
+        try {
+            val snapshot = db.collection("notifications").get().await()
+            val batch = db.batch()
+            for (doc in snapshot.documents) {
+                batch.update(doc.reference, "isRead", true)
+            }
+            batch.commit().await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     // Save a clinic / place reference to Firestore (No Auth required)

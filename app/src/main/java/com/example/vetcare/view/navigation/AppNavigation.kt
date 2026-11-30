@@ -26,6 +26,7 @@ import com.example.vetcare.view.Screen.PetFoodScreen
 import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
+import com.example.vetcare.view.Screen.NotificationScreen
 
 
 @Composable
@@ -96,7 +97,11 @@ fun AppNavigation(
                 },
                 onGroomingService = {
                     navController.navigate(Screen.GroomingService.route)
+                },
+                onNotification = {
+                    navController.navigate(Screen.Notification.route)
                 }
+
             )
         }
 
@@ -180,6 +185,16 @@ fun AppNavigation(
                 },
                 onOpenCartClick = {
                     // Navigate to cart screen
+                }
+            )
+        }
+
+        composable(route = Screen.Notification.route) {
+            NotificationScreen(
+                onBackClick = { navController.popBackStack() },
+                onNotificationClick = { notif ->
+                    // Route users dynamically according to payload types,
+                    // e.g. onAppointmentClick for screen transition or detail review modal
                 }
             )
         }
