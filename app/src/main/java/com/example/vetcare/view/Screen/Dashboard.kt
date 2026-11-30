@@ -64,7 +64,10 @@ fun DashBoardScreen(
     onDoctorClick: (FirestoreClinicItem) -> Unit = {},
     onAddDoctor: () -> Unit = {},
     onVetService: () -> Unit = {},
-    onFoodService: () -> Unit = {}
+    onFoodService: () -> Unit = {},
+    onPharmacyService: () -> Unit = {},
+    onBoardingService: () -> Unit = {},
+    onGroomingService: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     LaunchedEffect(Unit) {
@@ -297,7 +300,12 @@ fun DashBoardScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(uiState.services, key = { it.id }) { service ->
-                                ServiceItem(service, onVetService = onVetService, onFoodService = onFoodService)
+                                ServiceItem(service,
+                                    onVetService = onVetService,
+                                    onFoodService = onFoodService,
+                                    onPharmacyService = onPharmacyService,
+                                    onBoardingService = onBoardingService,
+                                    onGroomingService = onGroomingService)
                             }
                         }
                     }
@@ -534,15 +542,31 @@ private fun SectionHeader(title: String, onSeeAllClick: () -> Unit) {
 private fun ServiceItem(
     service: ServiceCategory,
     onVetService: () -> Unit,
-    onFoodService: () -> Unit
+    onFoodService: () -> Unit,
+    onPharmacyService: () -> Unit,
+    onBoardingService: () -> Unit,
+    onGroomingService: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable {
-            if(service.id == "1") {
-                onVetService()
-            } else if(service.id == "2") {
-                onFoodService()
+            when (service.id) {
+                "1" -> {
+                    onVetService()
+                }
+                "2" -> {
+                    onFoodService()
+                }
+                "3" -> {
+                    onPharmacyService()
+                }
+                "4" -> {
+                    onBoardingService()
+                }
+                "5" -> {
+                    onGroomingService()
+                }
+
             }
         }
     ) {

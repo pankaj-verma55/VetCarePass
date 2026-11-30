@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -56,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.PetFoodViewModel
 import com.example.vetcare.model.data.PetFoodItem
+import com.example.vetcare.ui.theme.DarkBlue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +72,8 @@ fun PetFoodScreen(
     val categories = listOf("All", "Dog Food", "Cat Food", "Treats", "Puppy", "Kitten")
 
     Scaffold(
+        modifier = Modifier
+            .systemBarsPadding(),
         containerColor = Color(0xFFF8FAFC),
         topBar = {
             Row(
@@ -88,14 +92,14 @@ fun PetFoodScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color(0xFF0F172A)
+                            tint = DarkBlue
                         )
                     }
                     Text(
                         text = "Pet Food & Supplies",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A),
+                        color = DarkBlue,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -202,7 +206,7 @@ fun PetFoodScreen(
                 text = "Category Filter",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A),
+                color = DarkBlue,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
             )
 
@@ -314,7 +318,7 @@ fun PetFoodCard(
                     text = item.name,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = DarkBlue,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -333,7 +337,7 @@ fun PetFoodCard(
                         text = "₹${item.price}",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = DarkBlue
                     )
                     if (item.weight.isNotBlank()) {
                         Text(

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -53,6 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.VeterinaryViewModel
 import com.example.vetcare.model.data.FirestoreClinicItem
+import com.example.vetcare.ui.theme.DarkBlue
+import com.example.vetcare.ui.theme.DarkGreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +70,8 @@ fun VeterinaryService(
     val categories = listOf("All", "General Vet", "Vaccination", "Surgery", "Dental")
 
     Scaffold(
+        modifier = Modifier
+            .systemBarsPadding(),
         containerColor = Color(0xFFF8FAFC),
         topBar = {
             Row(
@@ -79,13 +84,13 @@ fun VeterinaryService(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color(0xFF0F172A))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = DarkBlue)
                     }
                     Text(
                         text = "Veterinary Clinics",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A),
+                        color = DarkBlue,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -266,7 +271,7 @@ fun DiscoveryVetCard(
                     text = clinic.name,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = DarkBlue,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

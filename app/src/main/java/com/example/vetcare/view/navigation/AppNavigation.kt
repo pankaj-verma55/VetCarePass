@@ -1,7 +1,7 @@
 package com.example.vetcare.view.navigation
 
 import android.content.Intent
-import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -20,8 +20,12 @@ import androidx.navigation.navArgument
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.utils.Screen
 import com.example.vetcare.view.Screen.AddDoctorClinicScreen
+import com.example.vetcare.view.Screen.BoardingService
+import com.example.vetcare.view.Screen.GroomingService
 import com.example.vetcare.view.Screen.PetFoodScreen
+import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
+import androidx.core.net.toUri
 
 
 @Composable
@@ -83,6 +87,15 @@ fun AppNavigation(
                 },
                 onFoodService = {
                     navController.navigate(Screen.FoodService.route)
+                },
+                onPharmacyService = {
+                    navController.navigate(Screen.PharmacyService.route)
+                },
+                onBoardingService = {
+                    navController.navigate(Screen.BoardingService.route)
+                },
+                onGroomingService = {
+                    navController.navigate(Screen.GroomingService.route)
                 }
             )
         }
@@ -91,6 +104,55 @@ fun AppNavigation(
             ProvidesServices(
                 servicesList = uiState.services,
                 onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.PharmacyService.route) {
+            val context = LocalContext.current
+            PharmacyService(
+                onBackClick = { navController.popBackStack() },
+                onBuyNowClick = { _ ->
+                    // Navigate to checkout with item.id
+                },
+                onRxRequiredPrompt = { item ->
+                    Toast.makeText(
+                        context,
+                        "Please upload a vet prescription first to order ${item.name}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }
+
+        composable(route = Screen.BoardingService.route) {
+            val context = LocalContext.current
+            BoardingService(
+                onBackClick = { navController.popBackStack() },
+                onBookStayClick = { _, _, _, _ ->
+                    // Navigate to stay booking confirmation with facility.id, checkIn, checkOut, petSummary
+                },
+                onCallClick = { phone ->
+                    if (phone.isNotBlank()) {
+                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+                        context.startActivity(intent)
+                    }
+                }
+            )
+        }
+
+        composable(route = Screen.GroomingService.route) {
+            val context = LocalContext.current
+            GroomingService(
+                onBackClick = { navController.popBackStack() },
+                onBookGroomingClick = { _, _, _, _ ->
+                    // Navigate to grooming slot confirmation screen with salon.id, mode, petSize, finalPrice
+                },
+                onCallClick = { phone ->
+                    if (phone.isNotBlank()) {
+                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+                        context.startActivity(intent)
+                    }
+                }
             )
         }
 
@@ -103,7 +165,7 @@ fun AppNavigation(
                 },
                 onCallClick = { phone ->
                     if (phone.isNotBlank()) {
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
                         context.startActivity(intent)
                     }
                 }
@@ -113,7 +175,7 @@ fun AppNavigation(
         composable(route = Screen.FoodService.route) {
             PetFoodScreen(
                 onBackClick = { navController.popBackStack() },
-                onBuyNowClick = { foodItem ->
+                onBuyNowClick = { _ ->
                     // Navigate to checkout or product detail screen with foodItem.id
                 },
                 onOpenCartClick = {

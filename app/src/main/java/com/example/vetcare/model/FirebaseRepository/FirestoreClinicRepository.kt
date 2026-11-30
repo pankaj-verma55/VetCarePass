@@ -1,7 +1,10 @@
 package com.example.vetcare.model.FirebaseRepository
 
+import com.example.vetcare.model.data.BoardingFacilityItem
 import com.example.vetcare.model.data.FirestoreClinicItem
+import com.example.vetcare.model.data.GroomingSalonItem
 import com.example.vetcare.model.data.PetFoodItem
+import com.example.vetcare.model.data.PharmacyItem
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +58,51 @@ class FirestoreClinicRepository(
                     doc.toObject(PetFoodItem::class.java)?.copy(id = doc.id)
                 } ?: emptyList()
                 trySend(Result.success(items))
+            }
+        awaitClose { listener.remove() }
+    }
+
+    fun getPharmacyItems(): Flow<Result<List<PharmacyItem>>> = callbackFlow {
+        val listener = db.collection("pharmacy_items")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+                val items = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(PharmacyItem::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(Result.success(items))
+            }
+        awaitClose { listener.remove() }
+    }
+
+    fun getBoardingFacilities(): Flow<Result<List<BoardingFacilityItem>>> = callbackFlow {
+        val listener = db.collection("boarding_facilities")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+                val facilities = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(BoardingFacilityItem::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(Result.success(facilities))
+            }
+        awaitClose { listener.remove() }
+    }
+
+    fun getGroomingSalons(): Flow<Result<List<GroomingSalonItem>>> = callbackFlow {
+        val listener = db.collection("grooming_salons")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+                val salons = snapshot?.documents?.mapNotNull { doc ->
+                    doc.toObject(GroomingSalonItem::class.java)?.copy(id = doc.id)
+                } ?: emptyList()
+                trySend(Result.success(salons))
             }
         awaitClose { listener.remove() }
     }
