@@ -12,5 +12,8 @@ data class GroomingSalonItem(
     val slotsAvailableToday: Boolean = true,
     val supportsHomeService: Boolean = true,
     val phone: String = "",
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    // Optional fields for Grooming Details screen
+    val packagePricesMedium: Map<String, Int> = emptyMap(), // e.g., mapOf("Bath & Brush" to 899, "Full Grooming" to 1199, "Spa & Haircut" to 1499)
+    val prepHighlights: List<String> = emptyList()
 )

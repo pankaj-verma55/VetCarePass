@@ -24,8 +24,7 @@ val dummyGroomingSalons = listOf(
         supportsHomeService = true,
         phone = "+919876543220",
         imageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRhIjXtsu04S04k1o8gS5rKhfQplny-g5pr68rgYURA7A&s=10"
-    ),
-    GroomingSalonItem(
+    ), GroomingSalonItem(
         id = "groom_2",
         name = "Fluffy Tails Mobile Grooming",
         category = "Home Service",
@@ -38,8 +37,7 @@ val dummyGroomingSalons = listOf(
         supportsHomeService = true,
         phone = "+919876543221",
         imageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTVApUoG-ZPjEdOe4TFZgkbtRSb8ozOp-pXfU6tHPDimg&s=10"
-    ),
-    GroomingSalonItem(
+    ), GroomingSalonItem(
         id = "groom_3",
         name = "Royal Fur Salon & Spa",
         category = "Bath & Brush",
@@ -61,9 +59,14 @@ data class GroomingUiState(
     val filteredSalons: List<GroomingSalonItem> = emptyList(),
     val searchQuery: String = "",
     val selectedCategory: String = "All",
+    val preferredSlot: String = "Dec 3, 11:00 AM",
     val serviceMode: String = "Home Grooming", // "Home Grooming" or "Salon Visit"
     val petTypeAndSize: String = "Dog (Medium)", // "Dog (Small)", "Dog (Medium)", "Dog (Large)", "Cat"
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // Reused Grooming Details state
+    val selectedSalon: GroomingSalonItem? = null,
+    val selectedPackage: String = "Full Grooming",
+    val isPrepExpanded: Boolean = true
 ) {
     fun adjustedPrice(baseMediumPrice: Int): Int {
         return when {
@@ -73,6 +76,14 @@ data class GroomingUiState(
             else -> baseMediumPrice
         }
     }
+
+    val currentDetailSessionPrice: Int
+        get() {
+            val salon = selectedSalon ?: return 0
+            val packageBasePrice =
+                salon.packagePricesMedium[selectedPackage] ?: salon.basePriceMedium
+            return adjustedPrice(packageBasePrice)
+        }
 }
 
 class GroomingViewModel(
@@ -95,7 +106,9 @@ class GroomingViewModel(
                         current.copy(
                             isLoading = false,
                             allSalons = displayList,
-                            filteredSalons = applyFilters(displayList, current.searchQuery, current.selectedCategory),
+                            filteredSalons = applyFilters(
+                                displayList, current.searchQuery, current.selectedCategory
+                            ),
                             errorMessage = null
                         )
                     }
@@ -104,7 +117,9 @@ class GroomingViewModel(
                         current.copy(
                             isLoading = false,
                             allSalons = dummyGroomingSalons,
-                            filteredSalons = applyFilters(dummyGroomingSalons, current.searchQuery, current.selectedCategory),
+                            filteredSalons = applyFilters(
+                                dummyGroomingSalons, current.searchQuery, current.selectedCategory
+                            ),
                             errorMessage = null
                         )
                     }
@@ -137,19 +152,61 @@ class GroomingViewModel(
         }
     }
 
-    private fun applyFilters(list: List<GroomingSalonItem>, query: String, category: String): List<GroomingSalonItem> {
+    private fun applyFilters(
+        list: List<GroomingSalonItem>, query: String, category: String
+    ): List<GroomingSalonItem> {
         return list.filter { item ->
             val matchesCategory = when (category) {
                 "All" -> true
-                "Home Service" -> item.supportsHomeService || item.category.equals("Home Service", ignoreCase = true)
-                else -> item.category.equals(category, ignoreCase = true) ||
-                        item.servicesSummary.contains(category, ignoreCase = true)
+                "Home Service" -> item.supportsHomeService || item.category.equals(
+                    "Home Service", ignoreCase = true
+                )
+
+                else -> item.category.equals(
+                    category,
+                    ignoreCase = true
+                ) || item.servicesSummary.contains(category, ignoreCase = true)
             }
-            val matchesQuery = query.isBlank() ||
-                    item.name.contains(query, ignoreCase = true) ||
-                    item.location.contains(query, ignoreCase = true) ||
-                    item.servicesSummary.contains(query, ignoreCase = true)
+            val matchesQuery = query.isBlank() || item.name.contains(
+                query,
+                ignoreCase = true
+            ) || item.location.contains(query, ignoreCase = true) || item.servicesSummary.contains(
+                query,
+                ignoreCase = true
+            )
             matchesCategory && matchesQuery
+        }
+    }
+    fun selectSalonById(salonId: String) {
+        val sourceList = _uiState.value.allSalons.ifEmpty { dummyGroomingSalons }
+        val salon = sourceList.find { it.id == salonId } ?: return
+        val defaultPkg = if (salon.packagePricesMedium.containsKey("Full Grooming")) "Full Grooming"
+        else salon.packagePricesMedium.keys.firstOrNull() ?: "Full Grooming"
+
+        _uiState.update {
+            it.copy(
+                selectedSalon = salon,
+                selectedPackage = defaultPkg,
+                isPrepExpanded = true
+            )
+        }
+    }
+
+    fun onDetailPackageSelect(packageName: String) {
+        _uiState.update { it.copy(selectedPackage = packageName) }
+    }
+
+    fun onTogglePrepSection() {
+        _uiState.update { it.copy(isPrepExpanded = !it.isPrepExpanded) }
+    }
+
+    fun updateBookingPreferences(mode: String, petSize: String, slot: String) {
+        _uiState.update {
+            it.copy(
+                serviceMode = mode,
+                petTypeAndSize = petSize,
+                preferredSlot = slot
+            )
         }
     }
 }

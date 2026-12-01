@@ -28,6 +28,7 @@ import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
+import com.example.vetcare.view.Screen.GroomingDetailsScreen
 import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 
@@ -166,14 +167,29 @@ fun AppNavigation(
             val context = LocalContext.current
             GroomingService(
                 onBackClick = { navController.popBackStack() },
-                onBookGroomingClick = { _, _, _, _ ->
-                    // Navigate to grooming slot confirmation screen with salon.id, mode, petSize, finalPrice
+                onBookGroomingClick = { salon, _, _, _ ->
+                    navController.navigate(Screen.GroomingDetail.createRoute(salon.id))
                 },
                 onCallClick = { phone ->
                     if (phone.isNotBlank()) {
                         val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
                         context.startActivity(intent)
                     }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.GroomingDetail.route,
+            arguments = listOf(navArgument("salonId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val salonId = backStackEntry.arguments?.getString("salonId") ?: ""
+
+            GroomingDetailsScreen(
+                salonId = salonId,
+                onBackClick = { navController.popBackStack() },
+                onBookSessionClick = { salon, pkg, mode, petSize, slot, totalPrice ->
+                    // Navigate to booking confirmation / payment screen
                 }
             )
         }
