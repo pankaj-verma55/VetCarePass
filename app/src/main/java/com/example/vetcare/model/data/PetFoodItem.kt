@@ -9,5 +9,8 @@ data class PetFoodItem(
     val weight: String = "",             // e.g., "3kg"
     val rating: String = "4.6",
     val inStock: Boolean = true,
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    // Optional fields for Product Details screen
+    val packPrices: Map<String, Int> = emptyMap(), // e.g., mapOf("1.2 kg" to 280, "3 kg" to 650, "10 kg" to 1950)
+    val highlights: List<String> = emptyList()
 )

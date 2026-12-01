@@ -15,4 +15,7 @@ sealed class Screen(val route: String) {
     data object BoardingService : Screen("boarding_service")
     data object GroomingService : Screen("grooming_service")
     data object Notification : Screen("notifications_Screen")
+    object FoodItemDetail : Screen("food_item_detail/{foodId}") {
+        fun createRoute(foodId: String): String = "food_item_detail/$foodId"
+    }
 }

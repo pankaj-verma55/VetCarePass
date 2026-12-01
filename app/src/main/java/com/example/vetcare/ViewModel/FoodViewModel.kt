@@ -17,9 +17,22 @@ data class PetFoodUiState(
     val searchQuery: String = "",
     val selectedCategory: String = "All",
     val cartQuantities: Map<String, Int> = emptyMap(), // itemId -> count
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // Reused Product Details state
+    val selectedProduct: PetFoodItem? = null,
+    val selectedPackSize: String = "",
+    val detailQuantity: Int = 1,
+    val isDescriptionExpanded: Boolean = true
 ) {
     val totalCartItems: Int get() = cartQuantities.values.sum()
+    val currentDetailUnitPrice: Int
+        get() {
+            val item = selectedProduct ?: return 0
+            return item.packPrices[selectedPackSize] ?: item.price
+        }
+
+    val currentDetailTotalPrice: Int
+        get() = currentDetailUnitPrice * detailQuantity
 }
 
 val dummyPetFoodItems = listOf(
@@ -116,5 +129,47 @@ class PetFoodViewModel(
                     item.category.contains(query, ignoreCase = true)
             matchesCategory && matchesQuery
         }
+    }
+
+    fun selectProductById(foodId: String) {
+        val sourceList = _uiState.value.allItems.ifEmpty { dummyPetFoodItems }
+        val item = sourceList.find { it.id == foodId } ?: return
+        val defaultSize = item.weight.ifBlank {
+            item.packPrices.keys.firstOrNull() ?: "3 kg"
+        }
+        _uiState.update {
+            it.copy(
+                selectedProduct = item,
+                selectedPackSize = defaultSize,
+                detailQuantity = 1,
+                isDescriptionExpanded = true
+            )
+        }
+    }
+
+    fun onDetailPackSizeSelect(size: String) {
+        _uiState.update { it.copy(selectedPackSize = size) }
+    }
+
+    fun onDetailIncrementQty() {
+        _uiState.update { it.copy(detailQuantity = it.detailQuantity + 1) }
+    }
+
+    fun onDetailDecrementQty() {
+        _uiState.update {
+            if (it.detailQuantity > 1) it.copy(detailQuantity = it.detailQuantity - 1) else it
+        }
+    }
+
+    fun onToggleDetailDescription() {
+        _uiState.update { it.copy(isDescriptionExpanded = !it.isDescriptionExpanded) }
+    }
+
+    fun addDetailItemToCart() {
+        val current = _uiState.value
+        val item = current.selectedProduct ?: return
+        val updated = current.cartQuantities.toMutableMap()
+        updated[item.id] = (updated[item.id] ?: 0) + current.detailQuantity
+        _uiState.update { it.copy(cartQuantities = updated) }
     }
 }

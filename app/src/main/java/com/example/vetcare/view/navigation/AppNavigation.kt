@@ -26,6 +26,7 @@ import com.example.vetcare.view.Screen.PetFoodScreen
 import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
+import com.example.vetcare.view.Screen.FoodDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 
 
@@ -180,13 +181,24 @@ fun AppNavigation(
         composable(route = Screen.FoodService.route) {
             PetFoodScreen(
                 onBackClick = { navController.popBackStack() },
-                onBuyNowClick = { _ ->
-                    // Navigate to checkout or product detail screen with foodItem.id
-                },
-                onOpenCartClick = {
-                    // Navigate to cart screen
+                onBuyNowClick = { foodItem ->
+                    navController.navigate(Screen.FoodItemDetail.createRoute(foodItem.id))
                 }
             )
+        }
+
+        composable(route = Screen.FoodItemDetail.route,
+            arguments = listOf(navArgument("foodId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val foodId = backStackEntry.arguments?.getString("foodId") ?: ""
+            FoodDetailsScreen(
+                foodId = foodId,
+                onBackClick = {
+                    navController.popBackStack()
+
+                }
+            )
+
         }
 
         composable(route = Screen.Notification.route) {
