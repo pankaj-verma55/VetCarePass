@@ -11,5 +11,8 @@ data class BoardingFacilityItem(
     val distance: String = "1.5 km",
     val isAvailable: Boolean = true,
     val phone: String = "",
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    // Optional fields for Boarding Details screen
+    val stayTypePrices: Map<String, Int> = emptyMap(), // e.g., mapOf("Standard Kennel" to 750, "AC Suite" to 899, "Private Cabin" to 1299)
+    val houseRules: List<String> = emptyList()
 )

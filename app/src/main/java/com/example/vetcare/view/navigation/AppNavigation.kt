@@ -26,6 +26,7 @@ import com.example.vetcare.view.Screen.PetFoodScreen
 import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
+import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
 import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
@@ -135,14 +136,28 @@ fun AppNavigation(
             val context = LocalContext.current
             BoardingService(
                 onBackClick = { navController.popBackStack() },
-                onBookStayClick = { _, _, _, _ ->
-                    // Navigate to stay booking confirmation with facility.id, checkIn, checkOut, petSummary
+                onBookStayClick = { facility, _, _, _ ->
+                    navController.navigate(Screen.BoardingDetail.createRoute(facility.id))
                 },
                 onCallClick = { phone ->
                     if (phone.isNotBlank()) {
                         val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
                         context.startActivity(intent)
                     }
+                }
+            )
+        }
+        composable(
+            route = Screen.BoardingDetail.route,
+            arguments = listOf(navArgument("facilityId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getString("facilityId") ?: ""
+
+            BoardingDetailsScreen(
+                facilityId = facilityId,
+                onBackClick = { navController.popBackStack() },
+                onConfirmBookingClick = { facility, stayType, checkIn, checkOut, petSummary, totalPrice ->
+                    // Navigate to booking confirmation / payment screen
                 }
             )
         }
@@ -188,7 +203,8 @@ fun AppNavigation(
             )
         }
 
-        composable(route = Screen.FoodItemDetail.route,
+        composable(
+            route = Screen.FoodItemDetail.route,
             arguments = listOf(navArgument("foodId") { type = NavType.StringType })
         ) { backStackEntry ->
             val foodId = backStackEntry.arguments?.getString("foodId") ?: ""
@@ -199,7 +215,8 @@ fun AppNavigation(
                 }
             )
         }
-        composable(route = Screen.PharmacyIemDetail.route,
+        composable(
+            route = Screen.PharmacyIemDetail.route,
             arguments = listOf(navArgument("pharmacyId") { type = NavType.StringType })
         ) { backStackEntry ->
             val context = LocalContext.current

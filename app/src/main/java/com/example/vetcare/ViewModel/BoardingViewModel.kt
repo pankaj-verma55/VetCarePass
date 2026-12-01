@@ -61,8 +61,22 @@ data class BoardingUiState(
     val checkInDate: String = "Dec 2",
     val checkOutDate: String = "Dec 5",
     val petSummary: String = "Dog • 1 Pet",
-    val errorMessage: String? = null
-)
+    val nightsCount: Int = 3,
+    val errorMessage: String? = null,
+    // Reused Boarding Details state
+    val selectedFacility: BoardingFacilityItem? = null,
+    val selectedStayType: String = "AC Suite",
+    val isRulesExpanded: Boolean = true
+) {
+    val currentNightlyRate: Int
+        get() {
+            val facility = selectedFacility ?: return 0
+            return facility.stayTypePrices[selectedStayType] ?: facility.pricePerNight
+        }
+
+    val totalStayPrice: Int
+        get() = currentNightlyRate * nightsCount.coerceAtLeast(1)
+}
 
 class BoardingViewModel(
     private val repository: FirestoreClinicRepository = FirestoreClinicRepository()
@@ -135,6 +149,40 @@ class BoardingViewModel(
                     item.location.contains(query, ignoreCase = true) ||
                     item.amenities.contains(query, ignoreCase = true)
             matchesCategory && matchesQuery
+        }
+    }
+
+    fun selectFacilityById(facilityId: String) {
+        val sourceList = _uiState.value.allFacilities.ifEmpty { dummyBoardingFacilities }
+        val facility = sourceList.find { it.id == facilityId } ?: return
+        val defaultStayType = if (facility.stayTypePrices.containsKey("AC Suite")) "AC Suite"
+        else facility.stayTypePrices.keys.firstOrNull() ?: "Standard Kennel"
+
+        _uiState.update {
+            it.copy(
+                selectedFacility = facility,
+                selectedStayType = defaultStayType,
+                isRulesExpanded = true
+            )
+        }
+    }
+
+    fun onStayTypeSelect(stayType: String) {
+        _uiState.update { it.copy(selectedStayType = stayType) }
+    }
+
+    fun onToggleHouseRules() {
+        _uiState.update { it.copy(isRulesExpanded = !it.isRulesExpanded) }
+    }
+
+    fun updateStayDetails(checkIn: String, checkOut: String, petSummary: String, nights: Int = 3) {
+        _uiState.update {
+            it.copy(
+                checkInDate = checkIn,
+                checkOutDate = checkOut,
+                petSummary = petSummary,
+                nightsCount = nights.coerceAtLeast(1)
+            )
         }
     }
 }
