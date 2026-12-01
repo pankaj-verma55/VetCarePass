@@ -112,7 +112,22 @@ fun AppNavigation(
         composable(route = Screen.ProvidesServices.route) {
             ProvidesServices(
                 servicesList = uiState.services,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onVetService = {
+                    navController.navigate(Screen.VetService.route)
+                },
+                onFoodService = {
+                    navController.navigate(Screen.FoodService.route)
+                },
+                onPharmacyService = {
+                    navController.navigate(Screen.PharmacyService.route)
+                },
+                onBoardingService = {
+                    navController.navigate(Screen.BoardingService.route)
+                },
+                onGroomingService = {
+                    navController.navigate(Screen.GroomingService.route)
+                },
             )
         }
 
