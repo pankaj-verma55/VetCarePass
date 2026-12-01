@@ -27,6 +27,7 @@ import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
 import com.example.vetcare.view.Screen.FoodDetailsScreen
+import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 
 
@@ -117,8 +118,8 @@ fun AppNavigation(
             val context = LocalContext.current
             PharmacyService(
                 onBackClick = { navController.popBackStack() },
-                onBuyNowClick = { _ ->
-                    // Navigate to checkout with item.id
+                onBuyNowClick = { medicineItem ->
+                    navController.navigate(Screen.PharmacyIemDetail.createRoute(medicineItem.id))
                 },
                 onRxRequiredPrompt = { item ->
                     Toast.makeText(
@@ -195,10 +196,31 @@ fun AppNavigation(
                 foodId = foodId,
                 onBackClick = {
                     navController.popBackStack()
-
                 }
             )
-
+        }
+        composable(route = Screen.PharmacyIemDetail.route,
+            arguments = listOf(navArgument("pharmacyId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val context = LocalContext.current
+            val medicineId = backStackEntry.arguments?.getString("pharmacyId") ?: ""
+            MedicineDetailsScreen(
+                medicineId = medicineId,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onOpenCartClick = { /* Navigate to cart */ },
+                onRxRequiredPrompt = { item ->
+                    Toast.makeText(
+                        context,
+                        "Please upload a vet prescription first to order ${item.name}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onBuyNowClick = { medicine, weightRange, qty, total ->
+                    // Navigate to checkout screen
+                }
+            )
         }
 
         composable(route = Screen.Notification.route) {

@@ -10,5 +10,8 @@ data class PharmacyItem(
     val rating: String = "4.8",
     val inStock: Boolean = true,
     val isRxRequired: Boolean = false,      // true -> "Rx Required", false -> "OTC"
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    // Optional fields for Medicine Details screen
+    val weightRangePrices: Map<String, Int> = emptyMap(), // e.g., mapOf("4.5–10 kg" to 1250, "10–20 kg" to 1450, "20–40 kg" to 1750)
+    val safetyHighlights: List<String> = emptyList()
 )

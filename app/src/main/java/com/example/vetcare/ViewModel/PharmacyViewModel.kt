@@ -57,8 +57,24 @@ data class PharmacyUiState(
     val selectedCategory: String = "All",
     val cartQuantities: Map<String, Int> = emptyMap(),
     val prescriptionUri: String? = null,
-    val errorMessage: String? = null
-)
+    val errorMessage: String? = null,
+    // Reused Medicine Details state
+    val selectedMedicine: PharmacyItem? = null,
+    val selectedWeightRange: String = "",
+    val detailQuantity: Int = 1,
+    val isDosageExpanded: Boolean = true
+) {
+    val totalCartItems: Int get() = cartQuantities.values.sum()
+
+    val currentDetailUnitPrice: Int
+        get() {
+            val item = selectedMedicine ?: return 0
+            return item.weightRangePrices[selectedWeightRange] ?: item.price
+        }
+
+    val currentDetailTotalPrice: Int
+        get() = currentDetailUnitPrice * detailQuantity
+}
 
 class PharmacyViewModel(
     private val repository: FirestoreClinicRepository = FirestoreClinicRepository()
@@ -138,5 +154,46 @@ class PharmacyViewModel(
                     item.category.contains(query, ignoreCase = true)
             matchesCategory && matchesQuery
         }
+    }
+    fun selectMedicineById(medicineId: String) {
+        val sourceList = _uiState.value.allItems.ifEmpty { dummyPharmacyItems }
+        val item = sourceList.find { it.id == medicineId } ?: return
+        val defaultWeight = if (item.weightRangePrices.containsKey("10–20 kg")) "10–20 kg"
+        else item.weightRangePrices.keys.firstOrNull() ?: item.packSize.ifBlank { "Standard" }
+
+        _uiState.update {
+            it.copy(
+                selectedMedicine = item,
+                selectedWeightRange = defaultWeight,
+                detailQuantity = 1,
+                isDosageExpanded = true
+            )
+        }
+    }
+
+    fun onDetailWeightSelect(weightRange: String) {
+        _uiState.update { it.copy(selectedWeightRange = weightRange) }
+    }
+
+    fun onDetailIncrementQty() {
+        _uiState.update { it.copy(detailQuantity = it.detailQuantity + 1) }
+    }
+
+    fun onDetailDecrementQty() {
+        _uiState.update {
+            if (it.detailQuantity > 1) it.copy(detailQuantity = it.detailQuantity - 1) else it
+        }
+    }
+
+    fun onToggleDosageSection() {
+        _uiState.update { it.copy(isDosageExpanded = !it.isDosageExpanded) }
+    }
+
+    fun addDetailMedicineToCart() {
+        val current = _uiState.value
+        val item = current.selectedMedicine ?: return
+        val updated = current.cartQuantities.toMutableMap()
+        updated[item.id] = (updated[item.id] ?: 0) + current.detailQuantity
+        _uiState.update { it.copy(cartQuantities = updated) }
     }
 }
