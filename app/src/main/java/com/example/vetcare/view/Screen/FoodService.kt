@@ -1,5 +1,7 @@
 package com.example.vetcare.view.Screen
 
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,12 +45,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +75,14 @@ fun PetFoodScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val categories = listOf("All", "Dog Food", "Cat Food", "Treats", "Puppy", "Kitten")
 
+    val context = LocalContext.current
+
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let { msg ->
+            Log.e("foodDetial--->>", msg)
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
     Scaffold(
         modifier = Modifier
             .systemBarsPadding(),

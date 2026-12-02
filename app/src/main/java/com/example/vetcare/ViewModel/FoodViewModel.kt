@@ -1,19 +1,23 @@
 package com.example.vetcare.ViewModel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
 import com.example.vetcare.model.data.PetFoodItem
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PetFoodUiState(
     val isLoading: Boolean = true,
     val allItems: List<PetFoodItem> = emptyList(),
     val filteredItems: List<PetFoodItem> = emptyList(),
+    val successMessage: String? = null, // <-- Added success field
     val searchQuery: String = "",
     val selectedCategory: String = "All",
     val cartQuantities: Map<String, Int> = emptyMap(), // itemId -> count
@@ -35,30 +39,6 @@ data class PetFoodUiState(
         get() = currentDetailUnitPrice * detailQuantity
 }
 
-val dummyPetFoodItems = listOf(
-    PetFoodItem(
-        id = "food_1",
-        name = "Pedigree Adult Dog Food",
-        category = "Dog Food",
-        subtitle = "Dry Food • Chicken & Vegetables",
-        price = 650,
-        weight = "3kg",
-        rating = "4.6",
-        inStock = true,
-        imageUrl = "https://www.google.com/aclk?sa=L&ai=DChsSEwjdso2ijK-YAxXdpGYCHTLwNvgYACICCAEQARoCc20&co=1&ase=2&gclid=CjwKCAiAt6_YBhA7EiwAeGntHFE8fLO5fLUhtnn71d-ehTmAEeaewz6g4hL1sI9tBpIPVbzKNOtTyBoCDp8QAvD_BwE&cid=CAAS9QHkaNnw8igGgF5XxHKWjlM1XTErouGtvv_XG5w-j5hiTpcljLWMwiS5jJo3beUb6puYAN5u2_i1wFMLAgwGf7D_lQf1iQfXCEAm0IcKa9uShOw70jKMQvJuZnm6efBrsAYmDCE7rWwbPFgOSh_hoFxVZpIy2qLpx7mjoqcXwYRNth-VGNrJtII2t_kuhYkG3oza555NtntAWBXpT6dKN3zdY_Y8za8LoH3YXe9YyT_GhPID66fU4XWIy_DbE0Qrkbae-RcpYdemz7HFAkS2VsNInRJjPQNfgP_Y5384qQkxrWDHibd281hT0DfWADWDLUY0aAz5sA&cce=2&category=acrcp_v1_33&sig=AOD64_1fdWSLT8EWgrkSZ4F9wMswFVOsGg&ctype=5&q=&nis=4&ved=2ahUKEwjq8IiijK-YAxVnxzgGHY7PM7sQ5bgDKAB6BAgJEAs&adurl="
-    ),
-    PetFoodItem(
-        id = "food_2",
-        name = "Whiskas Adult Dry Cat Food (Mackerel)",
-        category = "Cat Food",
-        subtitle = "Cat Food • Ocean Fish & Seafood",
-        price = 450,
-        weight = "1.2kg",
-        rating = "4.7",
-        inStock = true,
-        imageUrl = "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcRO_mzwWYI4wB0x7RtJU8TDJJhtJSLE658n98V4LUBOjcfAW2fUNxweqAqeGEhoDDuOx1jVVYFTnTUSTeqau1x37dRDTJTopTyNlSyLZNacQMptrxcwVnN009QOe2FovxAw_SoHRmo&usqp=CAc"
-    )
-)
 
 class PetFoodViewModel(
     private val repository: FirestoreClinicRepository = FirestoreClinicRepository()
@@ -75,11 +55,10 @@ class PetFoodViewModel(
         viewModelScope.launch {
             repository.getPetFoodItems().collect { result ->
                 result.onSuccess { items ->
-                    val displayList = items.ifEmpty { dummyPetFoodItems }
                     _uiState.update { current ->
                         current.copy(
                             isLoading = false,
-                            allItems = displayList,
+                            allItems = items,
                             filteredItems = applyFilters(items, current.searchQuery, current.selectedCategory),
                             errorMessage = null
                         )
@@ -132,7 +111,7 @@ class PetFoodViewModel(
     }
 
     fun selectProductById(foodId: String) {
-        val sourceList = _uiState.value.allItems.ifEmpty { dummyPetFoodItems }
+        val sourceList = _uiState.value.allItems.ifEmpty { _uiState.value.filteredItems }
         val item = sourceList.find { it.id == foodId } ?: return
         val defaultSize = item.weight.ifBlank {
             item.packPrices.keys.firstOrNull() ?: "3 kg"

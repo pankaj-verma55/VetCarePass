@@ -26,6 +26,7 @@ import com.example.vetcare.view.Screen.PetFoodScreen
 import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
+import com.example.vetcare.ViewModel.PetFoodViewModel
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
 import com.example.vetcare.view.Screen.GroomingDetailsScreen
@@ -39,7 +40,7 @@ fun AppNavigation(
 ) {
     val navController = rememberNavController()
     val uiState by homeViewModel.uiState.collectAsState()
-
+    val petFoodViewModel: PetFoodViewModel = viewModel()
     NavHost(
         navController = navController,
         startDestination = Screen.Onboarding.route
@@ -229,6 +230,7 @@ fun AppNavigation(
             PetFoodScreen(
                 onBackClick = { navController.popBackStack() },
                 onBuyNowClick = { foodItem ->
+                    petFoodViewModel.selectProductById(foodItem.id)
                     navController.navigate(Screen.FoodItemDetail.createRoute(foodItem.id))
                 }
             )
@@ -241,6 +243,7 @@ fun AppNavigation(
             val foodId = backStackEntry.arguments?.getString("foodId") ?: ""
             FoodDetailsScreen(
                 foodId = foodId,
+                viewModel= petFoodViewModel,
                 onBackClick = {
                     navController.popBackStack()
                 }

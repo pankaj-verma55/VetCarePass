@@ -1,56 +1,17 @@
 package com.example.vetcare.ViewModel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
 import com.example.vetcare.model.data.BoardingFacilityItem
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-val dummyBoardingFacilities = listOf(
-    BoardingFacilityItem(
-        id = "board_1",
-        name = "Paws & Stay Pet Hostel",
-        category = "Dog Hostel",
-        amenities = "AC Kennels • 24/7 Vet on Call • CCTV",
-        location = "Sector 14, Gurugram",
-        pricePerNight = 899,
-        rating = "4.9",
-        distance = "1.5 km",
-        isAvailable = true,
-        phone = "+919876543210",
-        imageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTcVjw5ycWgrnIMrKZfurme9XBky5LcZTGrMeU2vXsMmg&s=10"
-    ),
-    BoardingFacilityItem(
-        id = "board_2",
-        name = "Cozy Tails Cat Boarding",
-        category = "Cat Boarding",
-        amenities = "CCTV • Indoor Play • Individual Cabin",
-        location = "Sector 14, Gurugram",
-        pricePerNight = 1200,
-        rating = "4.8",
-        distance = "1.5 km",
-        isAvailable = true,
-        phone = "+919876543211",
-        imageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSgJUSXk1Zdn61rIqfEgKtk0FFG1F-1YjwljRBVmYIfhA&s=10"
-    ),
-    BoardingFacilityItem(
-        id = "board_3",
-        name = "Happy Bark Daycare & Stay",
-        category = "Daycare",
-        amenities = "Huge Play Area • Behaviorist On-Site",
-        location = "Sector 15, Gurugram",
-        pricePerNight = 750,
-        rating = "4.7",
-        distance = "2.3 km",
-        isAvailable = true,
-        phone = "+919876543212",
-        imageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ02h77bRlLvzIIOCVeUgLEJ7HWtplpp3fDaGj6txgcJA&s=10"
-    )
-)
+import kotlinx.coroutines.withContext
 
 data class BoardingUiState(
     val isLoading: Boolean = true,
@@ -93,12 +54,15 @@ class BoardingViewModel(
         viewModelScope.launch {
             repository.getBoardingFacilities().collect { result ->
                 result.onSuccess { list ->
-                    val displayList = list.ifEmpty { dummyBoardingFacilities }
                     _uiState.update { current ->
                         current.copy(
                             isLoading = false,
-                            allFacilities = displayList,
-                            filteredFacilities = applyFilters(displayList, current.searchQuery, current.selectedCategory),
+                            allFacilities = list,
+                            filteredFacilities = applyFilters(
+                                list,
+                                current.searchQuery,
+                                current.selectedCategory
+                            ),
                             errorMessage = null
                         )
                     }
@@ -106,8 +70,12 @@ class BoardingViewModel(
                     _uiState.update { current ->
                         current.copy(
                             isLoading = false,
-                            allFacilities = dummyBoardingFacilities,
-                            filteredFacilities = applyFilters(dummyBoardingFacilities, current.searchQuery, current.selectedCategory),
+                            allFacilities = current.allFacilities,
+                            filteredFacilities = applyFilters(
+                                current.allFacilities,
+                                current.searchQuery,
+                                current.selectedCategory
+                            ),
                             errorMessage = null
                         )
                     }
@@ -120,7 +88,11 @@ class BoardingViewModel(
         _uiState.update { current ->
             current.copy(
                 searchQuery = query,
-                filteredFacilities = applyFilters(current.allFacilities, query, current.selectedCategory)
+                filteredFacilities = applyFilters(
+                    current.allFacilities,
+                    query,
+                    current.selectedCategory
+                )
             )
         }
     }
@@ -129,7 +101,11 @@ class BoardingViewModel(
         _uiState.update { current ->
             current.copy(
                 selectedCategory = category,
-                filteredFacilities = applyFilters(current.allFacilities, current.searchQuery, category)
+                filteredFacilities = applyFilters(
+                    current.allFacilities,
+                    current.searchQuery,
+                    category
+                )
             )
         }
     }
@@ -140,7 +116,11 @@ class BoardingViewModel(
         }
     }
 
-    private fun applyFilters(list: List<BoardingFacilityItem>, query: String, category: String): List<BoardingFacilityItem> {
+    private fun applyFilters(
+        list: List<BoardingFacilityItem>,
+        query: String,
+        category: String
+    ): List<BoardingFacilityItem> {
         return list.filter { item ->
             val matchesCategory = category == "All" ||
                     item.category.equals(category, ignoreCase = true)
@@ -153,7 +133,7 @@ class BoardingViewModel(
     }
 
     fun selectFacilityById(facilityId: String) {
-        val sourceList = _uiState.value.allFacilities.ifEmpty { dummyBoardingFacilities }
+        val sourceList = _uiState.value.allFacilities
         val facility = sourceList.find { it.id == facilityId } ?: return
         val defaultStayType = if (facility.stayTypePrices.containsKey("AC Suite")) "AC Suite"
         else facility.stayTypePrices.keys.firstOrNull() ?: "Standard Kennel"
