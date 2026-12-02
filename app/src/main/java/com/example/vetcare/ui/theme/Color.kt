@@ -15,6 +15,8 @@ val lightGreenWhite = Color(0xFFDDF1FA)
 //val PrimaryTeal = Color(0xFF24A8C2)
 //val DeepNavy = Color(0xFF213A63)
 val HeaderBgColor = Color(0xFFF1F6F8)
+val DarkBlue = Color(0xFF0F172A)
+
 //val ScreenBgColor = Color(0xFFFAFAFC)
 val RatingGold = Color(0xFFF6C23E)
 val BadgeGrayBg = Color(0xFFF4F6F9)

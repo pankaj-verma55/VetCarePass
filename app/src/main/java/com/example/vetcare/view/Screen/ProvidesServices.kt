@@ -24,38 +24,38 @@ import com.example.vetcare.model.data.ServiceCategory
 @Composable
 fun ProvidesServices(
     modifier: Modifier = Modifier,
-    servicesList: List<ServiceCategory> ,
+    servicesList: List<ServiceCategory>,
     onBackClick: () -> Unit = {},
-    onServiceClick: (ServiceCategory) -> Unit = {}
+    onServiceClick: (ServiceCategory) -> Unit = {},
+    onVetService: () -> Unit = {},
+    onFoodService: () -> Unit = {},
+    onPharmacyService: () -> Unit = {},
+    onBoardingService: () -> Unit = {},
+    onGroomingService: () -> Unit = {},
 ) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFFAFAFC),
-        topBar = {
+        modifier = modifier.fillMaxSize(), containerColor = Color(0xFFFAFAFC), topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "All Services",
-                        color = Color(0xFF213A63),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color(0xFF213A63)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFFAFAFC)
+                Text(
+                    text = "All Services",
+                    color = Color(0xFF213A63),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
                 )
+            }, navigationIcon = {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color(0xFF213A63)
+                    )
+                }
+            }, colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color(0xFFFAFAFC)
             )
-        }
-    ) { paddingValues ->
+            )
+        }) { paddingValues ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier
@@ -68,7 +68,12 @@ fun ProvidesServices(
             items(servicesList) { service ->
                 ServiceGridCard(
                     service = service,
-                    onClick = { onServiceClick(service) }
+                    onClick = { onServiceClick(service) },
+                    onVetService = onVetService,
+                    onFoodService = onFoodService,
+                    onPharmacyService = onPharmacyService,
+                    onBoardingService = onBoardingService,
+                    onGroomingService = onGroomingService
                 )
             }
         }
@@ -78,27 +83,53 @@ fun ProvidesServices(
 @Composable
 private fun ServiceGridCard(
     service: ServiceCategory,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onVetService: () -> Unit,
+    onFoodService: () -> Unit,
+    onPharmacyService: () -> Unit,
+    onBoardingService: () -> Unit,
+    onGroomingService: () -> Unit
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .clickable {
+                when (service.id) {
+                    "1" -> {
+                        onVetService()
+                    }
+
+                    "2" -> {
+                        onFoodService()
+                    }
+
+                    "3" -> {
+                        onPharmacyService()
+                    }
+
+                    "4" -> {
+                        onBoardingService()
+                    }
+
+                    "5" -> {
+                        onGroomingService()
+                    }
+
+                    else -> onClick()
+                }
+            },
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE6EAF0)),
         shadowElevation = 1.dp
     ) {
         Column(
-            modifier = Modifier
-                .padding(vertical = 24.dp, horizontal = 16.dp),
+            modifier = Modifier.padding(vertical = 24.dp, horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Surface(
-                modifier = Modifier.size(68.dp),
-                shape = CircleShape,
-                color = Color(0xFFF1F6F8)
+                modifier = Modifier.size(68.dp), shape = CircleShape, color = Color(0xFFF1F6F8)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

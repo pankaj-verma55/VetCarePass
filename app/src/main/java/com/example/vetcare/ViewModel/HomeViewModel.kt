@@ -99,4 +99,10 @@ class HomeViewModel(
             it.id == cleanId || it.placeId == cleanId
         }
     }
+    fun updateLocation(newLocation: String) {
+        if (newLocation.isNotBlank()) {
+            _uiState.update { it.copy(userLocation = newLocation.trim()) }
+            // Optional: re-fetch or filter clinics based on newLocation
+        }
+    }
 }
