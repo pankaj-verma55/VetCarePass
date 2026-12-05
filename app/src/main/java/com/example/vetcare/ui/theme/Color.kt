@@ -30,3 +30,8 @@ val LightGreen = Color(0xFFDAF6E5)
 val SubtextGray = Color(0xFF7B8794)
 val ScreenBgColor = Color(0xFFF8FAFC)
 val BorderGray = Color(0xFFE6EAF0)
+val DarkPurpleBlue = Color(0xFF1E3A5F)
+val skyBlueGreen = Color(0xFF5EEAD4)
+val Green = Color(0xFF0F766E)
+val white = Color(0xFFD9F2EC)
+

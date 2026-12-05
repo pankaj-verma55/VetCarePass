@@ -73,7 +73,8 @@ fun DashBoardScreen(
     onPharmacyService: () -> Unit = {},
     onBoardingService: () -> Unit = {},
     onGroomingService: () -> Unit = {},
-    onNotification: () -> Unit = {}
+    onNotification: () -> Unit = {},
+    onServicesCardClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -391,7 +392,8 @@ fun DashBoardScreen(
             3 -> {
                 ProfileScreen(
                     modifier = Modifier.padding(paddingValues),
-                    onAddDoctor = onAddDoctor
+                    onAddDoctor = onAddDoctor,
+                    onServicesCardClick = onServicesCardClick
                 )
             }
         }
