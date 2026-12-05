@@ -26,8 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.vetcare.ui.theme.*
 @Composable
-fun ProfileScreen(modifier: Modifier = Modifier,
-                  onAddDoctor : () -> Unit) {
+fun ProfileScreen(
+    modifier: Modifier = Modifier,
+    onAddDoctor: () -> Unit,
+    onServicesCardClick: () -> Unit
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -85,6 +88,15 @@ fun ProfileScreen(modifier: Modifier = Modifier,
                         onAddDoctor()
                     },
                     text = "Add Doctor",
+                    color = DeepNavy,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 25.sp
+                )
+                Text(
+                    modifier = Modifier.clickable{
+                        onServicesCardClick()
+                    },
+                    text = "Services",
                     color = DeepNavy,
                     fontWeight = FontWeight.Bold,
                     fontSize = 25.sp

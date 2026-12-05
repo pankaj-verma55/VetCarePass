@@ -27,16 +27,19 @@ import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
 import com.example.vetcare.ViewModel.PetFoodViewModel
+import com.example.vetcare.ViewModel.ProfileViewModel
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
 import com.example.vetcare.view.Screen.GroomingDetailsScreen
 import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
+import com.example.vetcare.view.Screen.ServicesCardScreen
 
 
 @Composable
 fun AppNavigation(
-    homeViewModel: HomeViewModel = viewModel()
+    homeViewModel: HomeViewModel = viewModel(),
+    profileViewModel: ProfileViewModel = viewModel()
 ) {
     val navController = rememberNavController()
     val uiState by homeViewModel.uiState.collectAsState()
@@ -87,6 +90,9 @@ fun AppNavigation(
                 },
                 onAddDoctor = {
                     navController.navigate(Screen.AddClinic.route)
+                },
+                onServicesCardClick = {
+                    navController.navigate(Screen.ServicesCardScreen.route)
                 },
                 onVetService = {
                     navController.navigate(Screen.VetService.route)
@@ -302,6 +308,10 @@ fun AppNavigation(
                 homeViewModel = homeViewModel,
                 onBackClick = { navController.popBackStack() }
             )
+        }
+
+        composable(route = Screen.ServicesCardScreen.route) {
+            ServicesCardScreen()
         }
 
 //        composable(
