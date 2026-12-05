@@ -1,5 +1,6 @@
 package com.example.vetcare.model.FirebaseRepository
 
+import android.util.Log
 import com.example.vetcare.model.data.BoardingFacilityItem
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.model.data.GroomingSalonItem
@@ -8,10 +9,13 @@ import com.example.vetcare.model.data.PetFoodItem
 import com.example.vetcare.model.data.PharmacyItem
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 class FirestoreClinicRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -136,6 +140,23 @@ class FirestoreClinicRepository(
             batch.commit().await()
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    suspend fun submitPartnerListing(
+        targetCollection: String,
+        fields: Map<String, Any>
+    ): Result<String> {
+        return try {
+            val payload = HashMap<String, Any>(fields).apply {
+                put("targetCollection", targetCollection)
+                put("status", "pending")
+                put("createdAt", System.currentTimeMillis())
+            }
+            val docRef = db.collection("pending_partners").add(payload).await()
+            Result.success(docRef.id)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
