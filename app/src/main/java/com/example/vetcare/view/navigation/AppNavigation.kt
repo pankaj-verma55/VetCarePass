@@ -26,7 +26,10 @@ import com.example.vetcare.view.Screen.PetFoodScreen
 import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
+import com.example.vetcare.ViewModel.BoardingViewModel
+import com.example.vetcare.ViewModel.GroomingViewModel
 import com.example.vetcare.ViewModel.PetFoodViewModel
+import com.example.vetcare.ViewModel.PharmacyViewModel
 import com.example.vetcare.ViewModel.ProfileViewModel
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
@@ -39,11 +42,14 @@ import com.example.vetcare.view.Screen.ServicesCardScreen
 @Composable
 fun AppNavigation(
     homeViewModel: HomeViewModel = viewModel(),
-    profileViewModel: ProfileViewModel = viewModel()
+    profileViewModel: ProfileViewModel = viewModel(),
 ) {
     val navController = rememberNavController()
     val uiState by homeViewModel.uiState.collectAsState()
     val petFoodViewModel: PetFoodViewModel = viewModel()
+    val groomingViewModel: GroomingViewModel = viewModel()
+    val pharmacyViewModel: PharmacyViewModel = viewModel()
+    val boardingViewModel: BoardingViewModel = viewModel()
     NavHost(
         navController = navController,
         startDestination = Screen.Onboarding.route
@@ -141,6 +147,7 @@ fun AppNavigation(
         composable(route = Screen.PharmacyService.route) {
             val context = LocalContext.current
             PharmacyService(
+                viewModel = pharmacyViewModel,
                 onBackClick = { navController.popBackStack() },
                 onBuyNowClick = { medicineItem ->
                     navController.navigate(Screen.PharmacyIemDetail.createRoute(medicineItem.id))
@@ -158,6 +165,7 @@ fun AppNavigation(
         composable(route = Screen.BoardingService.route) {
             val context = LocalContext.current
             BoardingService(
+                viewModel = boardingViewModel,
                 onBackClick = { navController.popBackStack() },
                 onBookStayClick = { facility, _, _, _ ->
                     navController.navigate(Screen.BoardingDetail.createRoute(facility.id))
@@ -177,6 +185,7 @@ fun AppNavigation(
             val facilityId = backStackEntry.arguments?.getString("facilityId") ?: ""
 
             BoardingDetailsScreen(
+                viewModel = boardingViewModel,
                 facilityId = facilityId,
                 onBackClick = { navController.popBackStack() },
                 onConfirmBookingClick = { facility, stayType, checkIn, checkOut, petSummary, totalPrice ->
@@ -188,6 +197,7 @@ fun AppNavigation(
         composable(route = Screen.GroomingService.route) {
             val context = LocalContext.current
             GroomingService(
+                viewModel = groomingViewModel,
                 onBackClick = { navController.popBackStack() },
                 onBookGroomingClick = { salon, _, _, _ ->
                     navController.navigate(Screen.GroomingDetail.createRoute(salon.id))
@@ -209,6 +219,7 @@ fun AppNavigation(
 
             GroomingDetailsScreen(
                 salonId = salonId,
+                viewModel = groomingViewModel,
                 onBackClick = { navController.popBackStack() },
                 onBookSessionClick = { salon, pkg, mode, petSize, slot, totalPrice ->
                     // Navigate to booking confirmation / payment screen
@@ -262,6 +273,7 @@ fun AppNavigation(
             val context = LocalContext.current
             val medicineId = backStackEntry.arguments?.getString("pharmacyId") ?: ""
             MedicineDetailsScreen(
+                viewModel = pharmacyViewModel,
                 medicineId = medicineId,
                 onBackClick = {
                     navController.popBackStack()
