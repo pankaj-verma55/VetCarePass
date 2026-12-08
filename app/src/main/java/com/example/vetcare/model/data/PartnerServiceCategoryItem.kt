@@ -9,13 +9,22 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
-enum class PartnerFieldType { TEXT, NUMBER, BOOLEAN }
+enum class PartnerFieldType {
+    TEXT,
+    NUMBER,
+    PHONE,        // Enforces max 10 digits + Number keyboard + "+91" prefix
+    TIME_RANGE,   // Opens Material 3 TimePicker dialog for Open & Close times
+    URL,          // Uri keyboard + https:// validation
+    CHIP_SELECT,  // Tappable multi-select or single-select pills
+    BOOLEAN
+}
 
 data class PartnerFormField(
     val key: String,
     val label: String,
     val placeholder: String = "",
     val type: PartnerFieldType = PartnerFieldType.TEXT,
+    val options: List<String> = emptyList(), // Used for CHIP_SELECT
     val required: Boolean = true
 )
 
@@ -67,42 +76,6 @@ val vetCareServiceCategories = listOf(
             PartnerFormField("supportsHomeService", "Supports Home Service", type = PartnerFieldType.BOOLEAN, required = false),
             PartnerFormField("location", "Salon Location", "Enter area, city"),
             PartnerFormField("phone", "Contact Phone", "Enter phone number", PartnerFieldType.NUMBER)
-        )
-    ),
-    ServiceCategoryItem(
-        id = "pharmacy",
-        title = "Medical Shop / Pharmacy",
-        subtitle = "List medicines, supplements &...",
-        collectionTag = "pharmacy_items",
-        icon = Icons.Default.LocalPharmacy,
-        iconTint = Color(0xFF92400E),
-        iconBg = Color(0xFFFEF3C7),
-        fields = listOf(
-            PartnerFormField("name", "Medicine / Item Name", "Enter medicine name"),
-            PartnerFormField("shopName", "Pharmacy Name", "Enter medical shop name"),
-            PartnerFormField("category", "Category", "e.g., Flea & Tick, Supplements"),
-            PartnerFormField("subtitle", "Dosage / Pack Size", "e.g., 1 Tablet / 100ml"),
-            PartnerFormField("price", "Price (₹)", "Enter price", PartnerFieldType.NUMBER),
-            PartnerFormField("isRxRequired", "Rx Required (Prescription Needed)", type = PartnerFieldType.BOOLEAN, required = false),
-            PartnerFormField("phone", "Pharmacy Phone", "Enter phone number", PartnerFieldType.NUMBER)
-        )
-    ),
-    ServiceCategoryItem(
-        id = "pet_food",
-        title = "Pet Food & Products",
-        subtitle = "List dog/cat food, treats & accessories...",
-        collectionTag = "pet_food",
-        icon = Icons.Default.Pets,
-        iconTint = Color(0xFF047857),
-        iconBg = Color(0xFFD1FAE5),
-        fields = listOf(
-            PartnerFormField("name", "Product Name", "Enter product name"),
-            PartnerFormField("shopName", "Pet Store Name", "Enter shop name"),
-            PartnerFormField("brand", "Brand", "Enter brand name"),
-            PartnerFormField("category", "Category", "e.g., Dog Food, Cat Food, Treats"),
-            PartnerFormField("weight", "Weight / Pack Size", "e.g., 1.2 kg, 3 kg"),
-            PartnerFormField("price", "Price (₹)", "Enter price", PartnerFieldType.NUMBER),
-            PartnerFormField("phone", "Store Phone", "Enter phone number", PartnerFieldType.NUMBER)
         )
     ),
     ServiceCategoryItem(

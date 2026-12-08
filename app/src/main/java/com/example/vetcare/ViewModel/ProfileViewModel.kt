@@ -23,11 +23,28 @@ data class PartnerListingUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null
 ) {
+    //    val isFormValid: Boolean
+//        get() {
+//            val category = selectedCategory ?: return false
+//            return category.fields.all { field ->
+//                !field.required || field.type == PartnerFieldType.BOOLEAN || !textValues[field.key].isNullOrBlank()
+//            }
+//        }
     val isFormValid: Boolean
         get() {
             val category = selectedCategory ?: return false
             return category.fields.all { field ->
-                !field.required || field.type == PartnerFieldType.BOOLEAN || !textValues[field.key].isNullOrBlank()
+                val raw = textValues[field.key].orEmpty().trim()
+                when {
+                    field.type == PartnerFieldType.BOOLEAN -> true
+                    !field.required && raw.isBlank() -> true
+                    field.type == PartnerFieldType.PHONE -> raw.length == 10
+                    field.type == PartnerFieldType.URL -> raw.startsWith("http://") || raw.startsWith(
+                        "https://"
+                    )
+
+                    else -> raw.isNotBlank()
+                }
             }
         }
 }
@@ -98,23 +115,37 @@ class ProfileViewModel(
 
                 PartnerFieldType.TEXT -> payload[field.key] =
                     current.textValues[field.key].orEmpty().trim()
+
+                else -> {}
             }
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             repository.submitPartnerListing(category.collectionTag, payload).onSuccess {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, step = PartnerScreenStep.SUBMITTED)
-                    }
-                }.onFailure { e ->
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            errorMessage = e.localizedMessage ?: "Failed to submit listing"
-                        )
-                    }
+                _uiState.update {
+                    it.copy(isSubmitting = false, step = PartnerScreenStep.SUBMITTED)
                 }
+            }.onFailure { e ->
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = e.localizedMessage ?: "Failed to submit listing"
+                    )
+                }
+            }
+        }
+    }
+
+    fun onTextChange(key: String, value: String, type: PartnerFieldType = PartnerFieldType.TEXT) {
+        val sanitized = when (type) {
+            PartnerFieldType.PHONE -> value.filter { it.isDigit() }
+                .take(10) // Hard cap at 10 digits
+            PartnerFieldType.NUMBER -> value.filter { it.isDigit() }
+            else -> value
+        }
+        _uiState.update { current ->
+            current.copy(textValues = current.textValues + (key to sanitized))
         }
     }
 }

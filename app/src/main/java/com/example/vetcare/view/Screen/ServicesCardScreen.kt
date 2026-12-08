@@ -256,80 +256,25 @@ fun ServicesCardScreen(
                         }
                     }
 
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            category.fields.forEach { field ->
-                                if (field.type == PartnerFieldType.BOOLEAN) {
-                                    Surface(
-                                        color = Color(0xFFF8FAFC),
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = field.label,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFF1E293B),
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Switch(
-                                                checked = uiState.boolValues[field.key] ?: false,
-                                                onCheckedChange = { viewModel.onBooleanChange(field.key, it) },
-                                                colors = SwitchDefaults.colors(
-                                                    checkedThumbColor = Color.White,
-                                                    checkedTrackColor = Color(0xFF0F766E)
-                                                )
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    OutlinedTextField(
-                                        value = uiState.textValues[field.key].orEmpty(),
-                                        onValueChange = { viewModel.onTextChange(field.key, it) },
-                                        label = {
-                                            Text(
-                                                text = if (field.required) "${field.label} *" else field.label,
-                                                fontSize = 12.sp
-                                            )
-                                        },
-                                        placeholder = {
-                                            if (field.placeholder.isNotBlank()) {
-                                                Text(
-                                                    text = field.placeholder,
-                                                    fontSize = 12.sp,
-                                                    color = Color(0xFF94A3B8)
-                                                )
-                                            }
-                                        },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = if (field.type == PartnerFieldType.NUMBER) {
-                                                KeyboardType.Number
-                                            } else {
-                                                KeyboardType.Text
-                                            }
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
+                    when (category.id) {
+                        "vet" -> ClinicFormSection(
+                            uiState = uiState,
+                            onTextChange = viewModel::onTextChange,
+                            onBoolChange = viewModel::onBooleanChange
+                        )
+                        "grooming" -> GroomingFormSection(
+                            uiState = uiState,
+                            onTextChange = viewModel::onTextChange,
+                            onBoolChange = viewModel::onBooleanChange
+                        )
+                        "boarding" -> BoardingFormSection(
+                            uiState = uiState,
+                            onTextChange = viewModel::onTextChange,
+                            onBoolChange = viewModel::onBooleanChange
+                        )
                     }
+
+
                 }
             }
 
