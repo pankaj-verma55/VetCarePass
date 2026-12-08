@@ -21,7 +21,12 @@ data class PartnerListingUiState(
     val textValues: Map<String, String> = emptyMap(),
     val boolValues: Map<String, Boolean> = emptyMap(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // Newly added variables for Grooming Dog & Cat pricing
+    val groomsDogs: Boolean = true,
+    val groomsCats: Boolean = true,
+    val dogTierPrices: Map<String, String> = emptyMap(), // keys: "priceDogSmall", "priceDogMedium", "priceDogLarge", "priceDogGiant"
+    val catTierPrices: Map<String, String> = emptyMap()  // keys: "priceCatSmall", "priceCatMedium", "priceCatLongHair"
 ) {
     //    val isFormValid: Boolean
 //        get() {
@@ -30,10 +35,28 @@ data class PartnerListingUiState(
 //                !field.required || field.type == PartnerFieldType.BOOLEAN || !textValues[field.key].isNullOrBlank()
 //            }
 //        }
+//    val isFormValid: Boolean
+//        get() {
+//            val category = selectedCategory ?: return false
+//            return category.fields.all { field ->
+//                val raw = textValues[field.key].orEmpty().trim()
+//                when {
+//                    field.type == PartnerFieldType.BOOLEAN -> true
+//                    !field.required && raw.isBlank() -> true
+//                    field.type == PartnerFieldType.PHONE -> raw.length == 10
+//                    field.type == PartnerFieldType.URL -> raw.startsWith("http://") || raw.startsWith(
+//                        "https://"
+//                    )
+//
+//                    else -> raw.isNotBlank()
+//                }
+//            }
+//        }
+    // Existing isFormValid kept intact + checks new grooming tier variables when category is grooming
     val isFormValid: Boolean
         get() {
             val category = selectedCategory ?: return false
-            return category.fields.all { field ->
+            val baseValid = category.fields.all { field ->
                 val raw = textValues[field.key].orEmpty().trim()
                 when {
                     field.type == PartnerFieldType.BOOLEAN -> true
@@ -46,6 +69,18 @@ data class PartnerListingUiState(
                     else -> raw.isNotBlank()
                 }
             }
+
+            if (category.id != "grooming") return baseValid
+
+            val dogsValid = !groomsDogs || listOf(
+                "priceDogSmall", "priceDogMedium", "priceDogLarge", "priceDogGiant"
+            ).all { !dogTierPrices[it].isNullOrBlank() }
+
+            val catsValid = !groomsCats || listOf(
+                "priceCatSmall", "priceCatMedium", "priceCatLongHair"
+            ).all { !catTierPrices[it].isNullOrBlank() }
+
+            return baseValid && (groomsDogs || groomsCats) && dogsValid && catsValid
         }
 }
 
@@ -120,6 +155,22 @@ class ProfileViewModel(
             }
         }
 
+        // PASTE HERE: Adds your new Dog & Cat grooming price variables to the Firestore map
+        if (category.id == "grooming") {
+            payload["groomsDogs"] = current.groomsDogs
+            payload["groomsCats"] = current.groomsCats
+            current.dogTierPrices.forEach { (k, v) ->
+                v.toIntOrNull()?.let { payload[k] = it }
+            }
+            current.catTierPrices.forEach { (k, v) ->
+                v.toIntOrNull()?.let { payload[k] = it }
+            }
+            // Optional: include homeVisitCharge if entered
+            current.textValues["homeVisitCharge"]?.toIntOrNull()?.let {
+                payload["homeVisitCharge"] = it
+            }
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             repository.submitPartnerListing(category.collectionTag, payload).onSuccess {
@@ -146,6 +197,36 @@ class ProfileViewModel(
         }
         _uiState.update { current ->
             current.copy(textValues = current.textValues + (key to sanitized))
+        }
+    }
+
+    fun onGroomsDogsChange(enabled: Boolean) {
+        _uiState.update { it.copy(groomsDogs = enabled) }
+    }
+
+    fun onGroomsCatsChange(enabled: Boolean) {
+        _uiState.update { it.copy(groomsCats = enabled) }
+    }
+
+    fun onDogTierPriceChange(key: String, value: String) {
+        _uiState.update { current ->
+            val clean = value.filter { it.isDigit() }
+            val updatedText = if (key == "priceDogMedium") {
+                current.textValues + ("basePriceMedium" to clean)
+            } else {
+                current.textValues
+            }
+            current.copy(
+                dogTierPrices = current.dogTierPrices + (key to clean),
+                textValues = updatedText
+            )
+        }
+    }
+
+    fun onCatTierPriceChange(key: String, value: String) {
+        _uiState.update { current ->
+            val clean = value.filter { it.isDigit() }
+            current.copy(catTierPrices = current.catTierPrices + (key to clean))
         }
     }
 }

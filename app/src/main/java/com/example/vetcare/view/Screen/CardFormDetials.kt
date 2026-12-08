@@ -36,9 +36,6 @@ fun ClinicFormSection(
     onTextChange: (String, String) -> Unit,
     onBoolChange: (String, Boolean) -> Unit
 ) {
-    val packages = listOf("Full Grooming", "Bath & Brush", "Spa & Haircut", "Nail & Ear Care")
-    val qualifications = listOf("BVSc & AH", "MVSc", "PhD Vet", "Diploma")
-    val specialties = listOf("General Vet", "Surgery", "Vaccination", "Dental", "Dermatology")
 
     // Card 1: Doctor Credentials
     FormCardContainer(title = "DOCTOR PROFILE") {
@@ -69,10 +66,10 @@ fun ClinicFormSection(
             color = Color(0xFF475569)
         )
         CustomTextField(
-            label = "Specialty *",
+            label = "specialty *",
             placeholder = "e.g., Specialist",
-            value = uiState.textValues["specialist"].orEmpty(),
-            onValueChange = { onTextChange("specialist", it) }
+            value = uiState.textValues["specialty"].orEmpty(),
+            onValueChange = { onTextChange("specialty", it) }
         )
 
 //        Text(
@@ -178,6 +175,9 @@ fun GroomingFormSection(
     val packages = listOf("Full Grooming", "Bath & Brush", "Spa & Haircut", "Nail & Ear Care")
     val supportsHome = uiState.boolValues["supportsHomeService"] ?: false
 
+    val groomsDogs = uiState.boolValues["groomsDogs"] ?: true
+    val groomsCats = uiState.boolValues["groomsCats"] ?: true
+
     FormCardContainer(title = "SALON DETAILS") {
         CustomTextField(
             label = "Salon / Spa Name *",
@@ -205,13 +205,103 @@ fun GroomingFormSection(
             value = uiState.textValues["servicesSummary"].orEmpty(),
             onValueChange = { onTextChange("servicesSummary", it) }
         )
+    }
 
-        CustomNumberField(
-            label = "Base Price Medium Pet (₹) *",
-            placeholder = "e.g., 1199",
-            value = uiState.textValues["basePriceMedium"].orEmpty(),
-            onValueChange = { onTextChange("basePriceMedium", it) }
+    FormCardContainer(title = "PRICING BY PET TYPE & SIZE / COAT (₹)") {
+        Text(
+            "Set exact session rates so customers see accurate pricing when switching between Dog sizes or Cat coat/size types.",
+            fontSize = 11.sp,
+            color = Color(0xFF64748B)
         )
+
+        // 1. Dog Pricing Tiers
+        ToggleRowItem(
+            label = "Grooms Dogs",
+            checked = groomsDogs,
+            onCheckedChange = { onBoolChange("groomsDogs", it) }
+        )
+
+        AnimatedVisibility(visible = groomsDogs) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CustomNumberField(
+                            label = "Small Dog (≤10kg) *",
+                            placeholder = "e.g., 899",
+                            value = uiState.textValues["priceDogSmall"].orEmpty(),
+                            onValueChange = { onTextChange("priceDogSmall", it) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CustomNumberField(
+                            label = "Medium Dog (10-25kg) *",
+                            placeholder = "e.g., 1199",
+                            value = uiState.textValues["priceDogMedium"].orEmpty(),
+                            onValueChange = {
+                                onTextChange("priceDogMedium", it)
+                                onTextChange("basePriceMedium", it)
+                            }
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CustomNumberField(
+                            label = "Large Dog (25-40kg) *",
+                            placeholder = "e.g., 1499",
+                            value = uiState.textValues["priceDogLarge"].orEmpty(),
+                            onValueChange = { onTextChange("priceDogLarge", it) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CustomNumberField(
+                            label = "Giant Dog (40kg+) *",
+                            placeholder = "e.g., 1799",
+                            value = uiState.textValues["priceDogGiant"].orEmpty(),
+                            onValueChange = { onTextChange("priceDogGiant", it) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Multiple Cat Pricing Tiers (by Size / Coat)
+        ToggleRowItem(
+            label = "Grooms Cats",
+            checked = groomsCats,
+            onCheckedChange = { onBoolChange("groomsCats", it) }
+        )
+
+        AnimatedVisibility(visible = groomsCats) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CustomNumberField(
+                            label = "Kitten / Small Cat *",
+                            placeholder = "e.g., 799",
+                            value = uiState.textValues["priceCatSmall"].orEmpty(),
+                            onValueChange = { onTextChange("priceCatSmall", it) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CustomNumberField(
+                            label = "Short Hair / Medium Cat *",
+                            placeholder = "e.g., 1099",
+                            value = uiState.textValues["priceCatMedium"].orEmpty(),
+                            onValueChange = { onTextChange("priceCatMedium", it) }
+                        )
+                    }
+                }
+
+                CustomNumberField(
+                    label = "Long Hair / Persian / Large Cat *",
+                    placeholder = "e.g., 1399",
+                    value = uiState.textValues["priceCatLongHair"].orEmpty(),
+                    onValueChange = { onTextChange("priceCatLongHair", it) }
+                )
+            }
+        }
     }
 
     FormCardContainer(title = "HOME VISIT & CONTACT") {
@@ -221,7 +311,6 @@ fun GroomingFormSection(
             onCheckedChange = { onBoolChange("supportsHomeService", it) }
         )
 
-        // Extra field appears dynamically only when Home Service is enabled
         AnimatedVisibility(visible = supportsHome) {
             CustomNumberField(
                 label = "Home Visit Extra Charge (₹)",
@@ -232,7 +321,7 @@ fun GroomingFormSection(
         }
 
         TenDigitPhoneField(
-            label = "Salon Phone *",
+            label = "Contact number *",
             value = uiState.textValues["phone"].orEmpty(),
             onValueChange = { onTextChange("phone", it) }
         )
@@ -245,14 +334,13 @@ fun GroomingFormSection(
         )
 
         UrlLinkField(
-            label = "Instagram / Portfolio URL",
-            placeholder = "https://instagram.com/...",
-            value = uiState.textValues["websiteUrl"].orEmpty(),
-            onValueChange = { onTextChange("websiteUrl", it) }
+            label = "Picture url eg. drive link",
+            placeholder = "Photo link",
+            value = uiState.textValues["image"].orEmpty(),
+            onValueChange = { onTextChange("image", it) }
         )
     }
 }
-
 // =========================================================================
 // 3. BOARDING & PET HOTEL FORM
 // =========================================================================

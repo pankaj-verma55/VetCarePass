@@ -50,14 +50,17 @@ val vetCareServiceCategories = listOf(
         iconBg = Color(0xFFD9F2EC),
         fields = listOf(
             PartnerFormField("doctorName", "Doctor Name", "Enter doctor's full name"),
-            PartnerFormField("clinicName", "Clinic / Hospital Name", "Enter clinic name"),
-            PartnerFormField("specialty", "Specialty", "e.g., General Vet, Surgery"),
             PartnerFormField("experience", "Experience", "e.g., 5 yrs exp"),
-            PartnerFormField("qualification", "Qualification", "e.g., BVSc & AH"),
+            PartnerFormField("imageUrl", "Image Link", "Dr. Profile Image Link"),
+            PartnerFormField("specialty", "Specialty", "e.g., General Vet, Surgery"),
+            PartnerFormField("about", "About Doctor", "e.g., About Doctor"),
+            PartnerFormField("clinicName", "Clinic / Hospital Name", "Enter clinic name"),
             PartnerFormField("consultationFee", "Consultation Fee (₹)", "Enter fee", PartnerFieldType.NUMBER),
-            PartnerFormField("address", "Clinic Address", "Enter sector, city"),
+            PartnerFormField("openDays", "Open Days", "e.g., Mon - Fri"),
             PartnerFormField("timings", "Timings", "e.g., 09:00 AM - 08:00 PM"),
-            PartnerFormField("phone", "Contact Phone", "Enter phone number", PartnerFieldType.NUMBER)
+//            PartnerFormField("Emergency Available", type = PartnerFieldType.BOOLEAN, required = false),
+            PartnerFormField("phone", "Contact Phone", "Enter phone number", PartnerFieldType.NUMBER),
+            PartnerFormField("address", "Clinic Address", "Enter sector, city"),
         )
     ),
     ServiceCategoryItem(
@@ -72,10 +75,30 @@ val vetCareServiceCategories = listOf(
             PartnerFormField("name", "Salon / Spa Name", "Enter salon name"),
             PartnerFormField("category", "Category", "e.g., Full Grooming, Bath & Brush"),
             PartnerFormField("servicesSummary", "Services Included", "e.g., Bath, Haircut, Nail Trim"),
-            PartnerFormField("basePriceMedium", "Base Price Medium Pet (₹)", "Enter starting price", PartnerFieldType.NUMBER),
+
+            // Dog Size Pricing
+            PartnerFormField("groomsDogs", "Grooms Dogs", type = PartnerFieldType.BOOLEAN, required = false),
+            PartnerFormField("priceDogSmall", "Small Dog ≤10kg (₹)", "e.g., 899", PartnerFieldType.NUMBER, required = false),
+            PartnerFormField("priceDogMedium", "Medium Dog 10-25kg (₹)", "e.g., 1199", PartnerFieldType.NUMBER, required = false),
+            PartnerFormField("priceDogLarge", "Large Dog 25-40kg (₹)", "e.g., 1499", PartnerFieldType.NUMBER, required = false),
+            PartnerFormField("priceDogGiant", "Giant Dog 40kg+ (₹)", "e.g., 1799", PartnerFieldType.NUMBER, required = false),
+
+            // Cat Size / Coat Pricing
+            PartnerFormField("groomsCats", "Grooms Cats", type = PartnerFieldType.BOOLEAN, required = false),
+            PartnerFormField("priceCatSmall", "Kitten / Small Cat (₹)", "e.g., 799", PartnerFieldType.NUMBER, required = false),
+            PartnerFormField("priceCatMedium", "Short Hair / Medium Cat (₹)", "e.g., 1099", PartnerFieldType.NUMBER, required = false),
+            PartnerFormField("priceCatLongHair", "Long Hair / Persian Cat (₹)", "e.g., 1399", PartnerFieldType.NUMBER, required = false),
+
             PartnerFormField("supportsHomeService", "Supports Home Service", type = PartnerFieldType.BOOLEAN, required = false),
+            PartnerFormField("homeVisitCharge", "Home Visit Extra Charge (₹)", "e.g., 200", PartnerFieldType.NUMBER, required = false),
+            PartnerFormField("phone", "Contact Phone", "Enter 10-digit number", PartnerFieldType.NUMBER),
             PartnerFormField("location", "Salon Location", "Enter area, city"),
-            PartnerFormField("phone", "Contact Phone", "Enter phone number", PartnerFieldType.NUMBER)
+
+//            PartnerFormField("basePriceMedium", "Base Price Medium Pet (₹)", "Enter starting price", PartnerFieldType.NUMBER),
+//            PartnerFormField("supportsHomeService", "Supports Home Service", type = PartnerFieldType.BOOLEAN, required = false),
+//            PartnerFormField("location", "Salon Location", "Enter area, city"),
+//            PartnerFormField("phone", "Contact Phone", "Enter phone number", PartnerFieldType.NUMBER),
+
         )
     ),
     ServiceCategoryItem(
