@@ -350,43 +350,147 @@ fun BoardingFormSection(
     onTextChange: (String, String) -> Unit,
     onBoolChange: (String, Boolean) -> Unit
 ) {
-    FormCardContainer(title = "BOARDING FACILITY") {
+    val boardingCategories = listOf("Dog & Cat Hostel","Dog Hostel", "Cat Boarding", "Daycare", "Luxury Suite")
+    val isAvailable = uiState.boolValues["isAvailable"] ?: true
+    FormCardContainer(title = "BOARDING FACILITY DETAILS") {
         CustomTextField(
             label = "Hostel / Hotel Name *",
             placeholder = "Enter boarding facility name",
             value = uiState.textValues["name"].orEmpty(),
             onValueChange = { onTextChange("name", it) }
         )
-        CustomTextField(
-            label = "Category *",
-            placeholder = "e.g., Dog Hostel, Cat Boarding",
-            value = uiState.textValues["category"].orEmpty(),
-            onValueChange = { onTextChange("category", it) }
+        UrlLinkField(
+            label = "Facility Cover Photo URL",
+            placeholder = "https://... (shown at top of Boarding Details)",
+            value = uiState.textValues["imageUrl"].orEmpty(),
+            onValueChange = { onTextChange("imageUrl", it) }
+        )
+
+        Text(
+            text = "Category *",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF475569)
+        )
+        ChipGridSelector(
+            options = boardingCategories,
+            selectedValue = uiState.textValues["category"].orEmpty(),
+            selectedColor = Color(0xFF1E3A5F),
+            onSelect = { onTextChange("category", it) }
         )
         CustomTextField(
-            label = "Amenities *",
-            placeholder = "e.g., AC Kennels, CCTV, Play Area",
+            label = "Key Amenities Summary *",
+            placeholder = "e.g., AC Kennels • 24/7 Vet on Call • CCTV",
             value = uiState.textValues["amenities"].orEmpty(),
             onValueChange = { onTextChange("amenities", it) }
         )
-        CustomNumberField(
-            label = "Price Per Night (₹) *",
-            placeholder = "e.g., 899",
-            value = uiState.textValues["pricePerNight"].orEmpty(),
-            onValueChange = { onTextChange("pricePerNight", it) }
+
+//        CustomTextField(
+//            label = "Category *",
+//            placeholder = "e.g., Dog Hostel, Cat Boarding",
+//            value = uiState.textValues["category"].orEmpty(),
+//            onValueChange = { onTextChange("category", it) }
+//        )
+//        CustomTextField(
+//            label = "Amenities *",
+//            placeholder = "e.g., AC Kennels, CCTV, Play Area",
+//            value = uiState.textValues["amenities"].orEmpty(),
+//            onValueChange = { onTextChange("amenities", it) }
+//        )
+//        CustomNumberField(
+//            label = "Price Per Night (₹) *",
+//            placeholder = "e.g., 899",
+//            value = uiState.textValues["pricePerNight"].orEmpty(),
+//            onValueChange = { onTextChange("pricePerNight", it) }
+//        )
+//        TenDigitPhoneField(
+//            label = "Contact Phone *",
+//            value = uiState.textValues["phone"].orEmpty(),
+//            onValueChange = { onTextChange("phone", it) }
+//        )
+//        CustomTextField(
+//            label = "Location / Sector *",
+//            placeholder = "Enter sector, city",
+//            value = uiState.textValues["location"].orEmpty(),
+//            onValueChange = { onTextChange("location", it) }
+//        )
+    }
+
+    // Card 2: Room / Stay Type Nightly Rates (Standard Kennel, AC Suite, Private Cabin)
+    FormCardContainer(title = "ROOM / STAY TYPE RATES (₹ / NIGHT)") {
+        Text(
+            text = "Customers can switch between these stay types on the Boarding Details screen.",
+            fontSize = 11.sp,
+            color = Color(0xFF64748B)
         )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(modifier = Modifier.weight(1f)) {
+                CustomNumberField(
+                    label = "Standard Kennel (₹) *",
+                    placeholder = "e.g., 750",
+                    value = uiState.textValues["priceStandardKennel"].orEmpty(),
+                    onValueChange = {
+                        onTextChange("priceStandardKennel", it)
+                        onTextChange("pricePerNight", it) // Default starting price
+                    }
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                CustomNumberField(
+                    label = "AC Suite (₹) *",
+                    placeholder = "e.g., 899",
+                    value = uiState.textValues["priceAcSuite"].orEmpty(),
+                    onValueChange = { onTextChange("priceAcSuite", it) }
+                )
+            }
+        }
+
+        CustomNumberField(
+            label = "Private Cabin (₹)",
+            placeholder = "e.g., 1299",
+            value = uiState.textValues["pricePrivateCabin"].orEmpty(),
+            onValueChange = { onTextChange("pricePrivateCabin", it) }
+        )
+    }
+
+    // Card 3: Amenities & House Rules Bullet List
+    FormCardContainer(title = "AMENITIES & HOUSE RULES") {
+        OutlinedTextField(
+            value = uiState.textValues["houseRulesText"].orEmpty(),
+            onValueChange = { onTextChange("houseRulesText", it) },
+            label = { Text("House Rules (One rule per line)", fontSize = 12.sp) },
+            placeholder = {
+                Text(
+                    "Spacious individual indoor climate-controlled kennel.\n24/7 on-site staff & live CCTV monitoring.\nUp-to-date vaccination records required at check-in.",
+                    fontSize = 11.sp,
+                    color = Color(0xFF94A3B8)
+                )
+            },
+            minLines = 3,
+            maxLines = 5,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    // Card 4: Contact & Location
+    FormCardContainer(title = "CONTACT & LOCATION") {
         TenDigitPhoneField(
             label = "Contact Phone *",
             value = uiState.textValues["phone"].orEmpty(),
             onValueChange = { onTextChange("phone", it) }
         )
+
         CustomTextField(
             label = "Location / Sector *",
-            placeholder = "Enter sector, city",
+            placeholder = "e.g., Sector 14, Gurugram",
             value = uiState.textValues["location"].orEmpty(),
             onValueChange = { onTextChange("location", it) }
         )
     }
+
+
 }
 
 // =========================================================================
