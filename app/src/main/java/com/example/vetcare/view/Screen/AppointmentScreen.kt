@@ -19,6 +19,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.vetcare.model.data.DoctorReview
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.utils.IntentUtils.openDialer
 import com.example.vetcare.utils.IntentUtils.openGoogleMapsDirections
@@ -40,12 +45,28 @@ private val AppSubGray = Color(0xFF7B8794)
 private val AppIconBoxBg = Color(0xFFEBF1F5)
 private val AppDivider = Color(0xFFE8EEF3)
 
-private data class DoctorReview(
-    val reviewerName: String,
-    val petType: String,
-    val rating: String,
-    val date: String,
-    val comment: String
+val reviews = listOf(
+    DoctorReview(
+        reviewerName = "Rahul Sharma",
+        petType = "Golden Retriever",
+        rating = "5.0",
+        date = "2 days ago",
+        comment = "Very polite and patient with my dog. Explained the diagnosis clearly and the treatment worked within days."
+    ),
+    DoctorReview(
+        reviewerName = "Sneha Verma",
+        petType = "Persian Cat",
+        rating = "4.8",
+        date = "1 week ago",
+        comment = "Clean clinic and minimal waiting time. Handled my cat very gently during vaccination."
+    ),
+    DoctorReview(
+        reviewerName = "Amit Gill",
+        petType = "Labrador",
+        rating = "4.7",
+        date = "3 weeks ago",
+        comment = "Great experience overall. Gave practical diet and recovery advice without unnecessary tests."
+    )
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,30 +77,9 @@ fun AppointmentScreen(
     onBookNowSuccess: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
 
-    val reviews = listOf(
-        DoctorReview(
-            reviewerName = "Rahul Sharma",
-            petType = "Golden Retriever",
-            rating = "5.0",
-            date = "2 days ago",
-            comment = "Very polite and patient with my dog. Explained the diagnosis clearly and the treatment worked within days."
-        ),
-        DoctorReview(
-            reviewerName = "Sneha Verma",
-            petType = "Persian Cat",
-            rating = "4.8",
-            date = "1 week ago",
-            comment = "Clean clinic and minimal waiting time. Handled my cat very gently during vaccination."
-        ),
-        DoctorReview(
-            reviewerName = "Amit Gill",
-            petType = "Labrador",
-            rating = "4.7",
-            date = "3 weeks ago",
-            comment = "Great experience overall. Gave practical diet and recovery advice without unnecessary tests."
-        )
-    )
+
 
     Scaffold(
         containerColor = Color.White,
@@ -104,12 +104,34 @@ fun AppointmentScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* Menu options */ }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
-                            tint = AppNavy
-                        )
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = AppNavy
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            containerColor = Color.White
+                        ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Saved",
+                                        )
+                                        Text(
+                                            text = "Report",
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                    }
+                                )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(

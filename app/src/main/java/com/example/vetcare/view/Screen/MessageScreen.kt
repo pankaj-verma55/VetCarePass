@@ -32,6 +32,7 @@ import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.ui.theme.*
 import com.example.vetcare.utils.IntentUtils.openDialer
 
 //
@@ -155,7 +156,7 @@ fun MessageScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onDoctorClick(FirestoreClinicItem()) },
+                        .clickable { onDoctorClick(vet) },
                     shape = RoundedCornerShape(14.dp),
                     color = Color.White,
                     border = BorderStroke(1.dp, BorderGray)

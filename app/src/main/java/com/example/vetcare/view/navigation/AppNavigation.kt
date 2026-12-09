@@ -1,5 +1,7 @@
 package com.example.vetcare.view.navigation
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -11,30 +13,43 @@ import com.example.vetcare.view.Screen.ProvidesServices
 import com.example.vetcare.view.Screen.VeterinaryNearYou
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.example.vetcare.ViewModel.HomeViewModel
+import com.example.vetcare.utils.Screen
 import com.example.vetcare.view.Screen.AddDoctorClinicScreen
+import com.example.vetcare.view.Screen.BoardingService
+import com.example.vetcare.view.Screen.GroomingService
+import com.example.vetcare.view.Screen.PetFoodScreen
+import com.example.vetcare.view.Screen.PharmacyService
+import com.example.vetcare.view.Screen.VeterinaryService
+import androidx.core.net.toUri
+import com.example.vetcare.ViewModel.BoardingViewModel
+import com.example.vetcare.ViewModel.GroomingViewModel
+import com.example.vetcare.ViewModel.PetFoodViewModel
+import com.example.vetcare.ViewModel.PharmacyViewModel
+import com.example.vetcare.ViewModel.ProfileViewModel
+import com.example.vetcare.view.Screen.BoardingDetailsScreen
+import com.example.vetcare.view.Screen.FoodDetailsScreen
+import com.example.vetcare.view.Screen.GroomingDetailsScreen
+import com.example.vetcare.view.Screen.MedicineDetailsScreen
+import com.example.vetcare.view.Screen.NotificationScreen
+import com.example.vetcare.view.Screen.ServicesCardScreen
 
-sealed class Screen(val route: String) {
-    data object Onboarding : Screen("onboarding")
-    data object Dashboard : Screen("dashboard")
-    data object VeterinaryNearYou : Screen("veterinary_near_you")
-    data object ProvidesServices : Screen("provides_services")
-    data object Appointment : Screen("appointment/{vetId}") {
-        fun createRoute(vetId: String) = "appointment/$vetId"
-    }
-    data object AddClinic : Screen("add_clinic")
-}
 
 @Composable
 fun AppNavigation(
-    homeViewModel: HomeViewModel = viewModel()
+    homeViewModel: HomeViewModel = viewModel(),
+    profileViewModel: ProfileViewModel = viewModel(),
 ) {
     val navController = rememberNavController()
     val uiState by homeViewModel.uiState.collectAsState()
-
+    val petFoodViewModel: PetFoodViewModel = viewModel()
+    val groomingViewModel: GroomingViewModel = viewModel()
+    val pharmacyViewModel: PharmacyViewModel = viewModel()
+    val boardingViewModel: BoardingViewModel = viewModel()
     NavHost(
         navController = navController,
         startDestination = Screen.Onboarding.route
@@ -81,25 +96,211 @@ fun AppNavigation(
                 },
                 onAddDoctor = {
                     navController.navigate(Screen.AddClinic.route)
+                },
+                onServicesCardClick = {
+                    navController.navigate(Screen.ServicesCardScreen.route)
+                },
+                onVetService = {
+                    navController.navigate(Screen.VetService.route)
+                },
+                onFoodService = {
+                    navController.navigate(Screen.FoodService.route)
+                },
+                onPharmacyService = {
+                    navController.navigate(Screen.PharmacyService.route)
+                },
+                onBoardingService = {
+                    navController.navigate(Screen.BoardingService.route)
+                },
+                onGroomingService = {
+                    navController.navigate(Screen.GroomingService.route)
+                },
+                onNotification = {
+                    navController.navigate(Screen.Notification.route)
                 }
+
             )
         }
 
         composable(route = Screen.ProvidesServices.route) {
             ProvidesServices(
                 servicesList = uiState.services,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onVetService = {
+                    navController.navigate(Screen.VetService.route)
+                },
+                onFoodService = {
+                    navController.navigate(Screen.FoodService.route)
+                },
+                onPharmacyService = {
+                    navController.navigate(Screen.PharmacyService.route)
+                },
+                onBoardingService = {
+                    navController.navigate(Screen.BoardingService.route)
+                },
+                onGroomingService = {
+                    navController.navigate(Screen.GroomingService.route)
+                },
             )
         }
 
-//        composable(route = Screen.VeterinaryNearYou.route) {
-//            VeterinaryNearYou(
-//                onBackClick = { navController.popBackStack() },
-//                onDoctorClick = { selectedVet ->
-//                    navController.navigate(Screen.Appointment.createRoute(selectedVet.id))
-//                }
-//            )
-//        }
+        composable(route = Screen.PharmacyService.route) {
+            val context = LocalContext.current
+            PharmacyService(
+                viewModel = pharmacyViewModel,
+                onBackClick = { navController.popBackStack() },
+                onBuyNowClick = { medicineItem ->
+                    navController.navigate(Screen.PharmacyIemDetail.createRoute(medicineItem.id))
+                },
+                onRxRequiredPrompt = { item ->
+                    Toast.makeText(
+                        context,
+                        "Please upload a vet prescription first to order ${item.name}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }
+
+        composable(route = Screen.BoardingService.route) {
+            val context = LocalContext.current
+            BoardingService(
+                viewModel = boardingViewModel,
+                onBackClick = { navController.popBackStack() },
+                onBookStayClick = { facility, _, _, _ ->
+                    navController.navigate(Screen.BoardingDetail.createRoute(facility.id))
+                },
+                onCallClick = { phone ->
+                    if (phone.isNotBlank()) {
+                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+                        context.startActivity(intent)
+                    }
+                }
+            )
+        }
+        composable(
+            route = Screen.BoardingDetail.route,
+            arguments = listOf(navArgument("facilityId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getString("facilityId") ?: ""
+
+            BoardingDetailsScreen(
+                viewModel = boardingViewModel,
+                facilityId = facilityId,
+                onBackClick = { navController.popBackStack() },
+                onConfirmBookingClick = { facility, stayType, checkIn, checkOut, petSummary, totalPrice ->
+                    // Navigate to booking confirmation / payment screen
+                }
+            )
+        }
+
+        composable(route = Screen.GroomingService.route) {
+            val context = LocalContext.current
+            GroomingService(
+                viewModel = groomingViewModel,
+                onBackClick = { navController.popBackStack() },
+                onBookGroomingClick = { salon, _, _, _ ->
+                    navController.navigate(Screen.GroomingDetail.createRoute(salon.id))
+                },
+                onCallClick = { phone ->
+                    if (phone.isNotBlank()) {
+                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+                        context.startActivity(intent)
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.GroomingDetail.route,
+            arguments = listOf(navArgument("salonId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val salonId = backStackEntry.arguments?.getString("salonId") ?: ""
+
+            GroomingDetailsScreen(
+                salonId = salonId,
+                viewModel = groomingViewModel,
+                onBackClick = { navController.popBackStack() },
+                onBookSessionClick = { salon, pkg, mode, petSize, slot, totalPrice ->
+                    // Navigate to booking confirmation / payment screen
+                }
+            )
+        }
+
+        composable(route = Screen.VetService.route) {
+            val context = LocalContext.current
+            VeterinaryService(
+                onBackClick = { navController.popBackStack() },
+                onBookClick = { vetId ->
+                    navController.navigate(Screen.Appointment.createRoute(vetId))
+                },
+                onCallClick = { phone ->
+                    if (phone.isNotBlank()) {
+                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+                        context.startActivity(intent)
+                    }
+                }
+            )
+        }
+
+        composable(route = Screen.FoodService.route) {
+            PetFoodScreen(
+                onBackClick = { navController.popBackStack() },
+                onBuyNowClick = { foodItem ->
+                    petFoodViewModel.selectProductById(foodItem.id)
+                    navController.navigate(Screen.FoodItemDetail.createRoute(foodItem.id))
+                }
+            )
+        }
+
+        composable(
+            route = Screen.FoodItemDetail.route,
+            arguments = listOf(navArgument("foodId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val foodId = backStackEntry.arguments?.getString("foodId") ?: ""
+            FoodDetailsScreen(
+                foodId = foodId,
+                viewModel= petFoodViewModel,
+                onBackClick = {
+                    navController.popBackStack()
+                }
+            )
+        }
+        composable(
+            route = Screen.PharmacyIemDetail.route,
+            arguments = listOf(navArgument("pharmacyId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val context = LocalContext.current
+            val medicineId = backStackEntry.arguments?.getString("pharmacyId") ?: ""
+            MedicineDetailsScreen(
+                viewModel = pharmacyViewModel,
+                medicineId = medicineId,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onOpenCartClick = { /* Navigate to cart */ },
+                onRxRequiredPrompt = { item ->
+                    Toast.makeText(
+                        context,
+                        "Please upload a vet prescription first to order ${item.name}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onBuyNowClick = { medicine, weightRange, qty, total ->
+                    // Navigate to checkout screen
+                }
+            )
+        }
+
+        composable(route = Screen.Notification.route) {
+            NotificationScreen(
+                onBackClick = { navController.popBackStack() },
+                onNotificationClick = { notif ->
+                    // Route users dynamically according to payload types,
+                    // e.g. onAppointmentClick for screen transition or detail review modal
+                }
+            )
+        }
 
         composable(route = Screen.VeterinaryNearYou.route) {
             VeterinaryNearYou(
@@ -119,6 +320,10 @@ fun AppNavigation(
                 homeViewModel = homeViewModel,
                 onBackClick = { navController.popBackStack() }
             )
+        }
+
+        composable(route = Screen.ServicesCardScreen.route) {
+            ServicesCardScreen()
         }
 
 //        composable(

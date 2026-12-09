@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
@@ -27,6 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,17 +50,9 @@ import com.example.vetcare.R
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.model.data.ServiceCategory
-import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.ui.theme.*
 import com.example.vetcare.utils.IntentUtils
 
-val PrimaryTeal = Color(0xFF24A8C2)
-val DeepNavy = Color(0xFF213A63)
-private val HeaderBgColor = Color(0xFFF1F6F8)
-val ScreenBgColor = Color(0xFFFAFAFC)
-val RatingGold = Color(0xFFF6C23E)
-private val BadgeGrayBg = Color(0xFFF4F6F9)
-val BorderGray = Color(0xFFE6EAF0)
-val SubtextGray = Color(0xFF7B8794)
 
 //val services = listOf(
 //    ServiceCategory("Veterinary", PetCareIcons.VeterinaryBadge),
@@ -70,9 +67,17 @@ fun DashBoardScreen(
     onSeeAllServicesClick: () -> Unit = {},
     onSeeAllVeterinaryClick: () -> Unit = {},
     onDoctorClick: (FirestoreClinicItem) -> Unit = {},
-    onAddDoctor: () -> Unit = {}
+    onAddDoctor: () -> Unit = {},
+    onVetService: () -> Unit = {},
+    onFoodService: () -> Unit = {},
+    onPharmacyService: () -> Unit = {},
+    onBoardingService: () -> Unit = {},
+    onGroomingService: () -> Unit = {},
+    onNotification: () -> Unit = {},
+    onServicesCardClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var showLocationDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val tenDoctorsList = listOf(
             FirestoreClinicItem(
@@ -290,7 +295,9 @@ fun DashBoardScreen(
                     item {
                         TopHeroBanner(
                             userName = uiState.userName,
-                            userLocation = uiState.userLocation
+                            userLocation = uiState.userLocation,
+                            onNotification = onNotification,
+                            onLocationClick = { showLocationDialog = true }
                         )
                     }
 
@@ -303,7 +310,12 @@ fun DashBoardScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(uiState.services, key = { it.id }) { service ->
-                                ServiceItem(service)
+                                ServiceItem(service,
+                                    onVetService = onVetService,
+                                    onFoodService = onFoodService,
+                                    onPharmacyService = onPharmacyService,
+                                    onBoardingService = onBoardingService,
+                                    onGroomingService = onGroomingService)
                             }
                         }
                     }
@@ -326,13 +338,14 @@ fun DashBoardScreen(
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-//                                if (uiState.firestoreClinics.isNotEmpty()) {
-                                    items(
-                                        items = uiState.firestoreClinics.take(4),
-                                        key = { it.id }
-                                    ) { clinic ->
-                                        FirestoreClinicCard(clinic = clinic,
-                                            onCardClick = { onDoctorClick(
+                                items(
+                                    items = uiState.firestoreClinics.take(4),
+                                    key = { it.id }
+                                ) { clinic ->
+                                    FirestoreClinicCard(
+                                        clinic = clinic,
+                                        onCardClick = {
+                                            onDoctorClick(
                                                 FirestoreClinicItem(
                                                     id = clinic.id,
                                                     name = clinic.name,
@@ -352,25 +365,9 @@ fun DashBoardScreen(
                                                     avatarBgHex = clinic.avatarBgHex,
                                                     imageUrl = clinic.imageUrl,
                                                 )
-                                            ) })
-                                    }
-//                                } else {
-//                                    items(
-//                                        items = uiState.vets.take(4),
-//                                        key = { it.id }
-//                                    ) { vet ->
-//                                        VetDoctorCard(
-//                                            vet = vet,
-//                                            onCardClick = { onDoctorClick(vet) }
-//                                        )
-//                                    }
-//                                }
-//                                items(uiState.vets.take(4), key = { it.id }) { vet ->
-//                                    VetDoctorCard(
-//                                        vet = vet,
-//                                        onCardClick = { onDoctorClick(vet) }
-//                                    )
-//                                }
+                                            )
+                                        })
+                                }
                             }
                         }
                     }
@@ -395,17 +392,153 @@ fun DashBoardScreen(
             3 -> {
                 ProfileScreen(
                     modifier = Modifier.padding(paddingValues),
-                    onAddDoctor = onAddDoctor
+                    onAddDoctor = onAddDoctor,
+                    onServicesCardClick = onServicesCardClick
                 )
             }
         }
     }
+
+    // Location Picker Dialog
+    if (showLocationDialog) {
+        ChangeLocationDialog(
+            currentLocation = uiState.userLocation,
+            onDismiss = { showLocationDialog = false },
+            onConfirmLocation = { newLoc ->
+                showLocationDialog = false
+            }
+        )
+    }
+
+}
+@Composable
+fun ChangeLocationDialog(
+    currentLocation: String,
+    onDismiss: () -> Unit,
+    onConfirmLocation: (String) -> Unit
+) {
+    var locationInput by remember { mutableStateOf(currentLocation) }
+    val popularCities = listOf(
+        "Gurugram, India",
+        "New Delhi, India",
+        "Noida, India",
+        "Panchkula, India",
+        "Chandigarh, India",
+        "Bengaluru, India"
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = Color(0xFF0F766E)
+                )
+                Text(
+                    text = "Select Your Location",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = locationInput,
+                    onValueChange = { locationInput = it },
+                    label = { Text("City or Area", fontSize = 12.sp) },
+                    placeholder = { Text("e.g., Sector 14, Gurugram", fontSize = 12.sp) },
+                    trailingIcon = {
+                        if (locationInput.isNotEmpty()) {
+                            IconButton(onClick = { locationInput = "" }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF0F766E),
+                        unfocusedBorderColor = Color(0xFFCBD5E1)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Popular Cities",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF475569)
+                )
+
+                // Standard 2-column grid (avoids FlowRow NoSuchMethodError)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    popularCities.chunked(2).forEach { rowCities ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowCities.forEach { city ->
+                                val isSelected = locationInput.equals(city, ignoreCase = true)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { locationInput = city },
+                                    modifier = Modifier.weight(1f),
+                                    label = {
+                                        Text(
+                                            text = city.substringBefore(","),
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color(0xFFE0F2F1),
+                                        selectedLabelColor = Color(0xFF0F766E)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmLocation(locationInput) },
+                enabled = locationInput.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A5F)),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Save Location", fontSize = 12.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color(0xFF64748B), fontSize = 12.sp)
+            }
+        }
+    )
 }
 
 @Composable
 private fun TopHeroBanner(
     userName: String,
-    userLocation: String
+    userLocation: String,
+    onLocationClick: () -> Unit,
+    onNotification: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -441,6 +574,9 @@ private fun TopHeroBanner(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
+                        modifier = Modifier.clickable{
+                            onLocationClick()
+                        },
                         text = userLocation,
                         color = Color(0xFF1F2933),
                         fontWeight = FontWeight.Medium,
@@ -449,7 +585,7 @@ private fun TopHeroBanner(
                 }
             }
 
-            IconButton(onClick = { }) {
+            IconButton(onClick = {onNotification() }) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Notifications",
@@ -552,10 +688,36 @@ private fun SectionHeader(title: String, onSeeAllClick: () -> Unit) {
 }
 
 @Composable
-private fun ServiceItem(service: ServiceCategory) {
+private fun ServiceItem(
+    service: ServiceCategory,
+    onVetService: () -> Unit,
+    onFoodService: () -> Unit,
+    onPharmacyService: () -> Unit,
+    onBoardingService: () -> Unit,
+    onGroomingService: () -> Unit
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { }
+        modifier = Modifier.clickable {
+            when (service.id) {
+                "1" -> {
+                    onVetService()
+                }
+                "2" -> {
+                    onFoodService()
+                }
+                "3" -> {
+                    onPharmacyService()
+                }
+                "4" -> {
+                    onBoardingService()
+                }
+                "5" -> {
+                    onGroomingService()
+                }
+
+            }
+        }
     ) {
         Surface(
             modifier = Modifier.size(68.dp),
@@ -692,30 +854,37 @@ fun VetDoctorCard(
 
 @Composable
 fun InfoBadge(
-    icon: ImageVector,
-    iconTint: Color,
+    icon: ImageVector? = null,
+    iconTint: Color? = null,
     text: String,
-    textColor: Color
+    textColor: Color,
+    containerColor: Color = Color(0xFFF1F5F9)
 ) {
-    Row(
-        modifier = Modifier
-            .background(BadgeGrayBg, RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = containerColor
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = text,
-            color = textColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+
+            ) {
+            if (icon != null && iconTint != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = text,
+                color = textColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
