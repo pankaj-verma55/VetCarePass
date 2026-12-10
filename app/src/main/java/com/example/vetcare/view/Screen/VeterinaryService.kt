@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,23 +52,58 @@ import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.VeterinaryViewModel
 import com.example.vetcare.model.data.FirestoreClinicItem
 import com.example.vetcare.ui.theme.DarkBlue
-import com.example.vetcare.ui.theme.DarkGreen
+import android.Manifest
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.example.vetcare.ViewModel.*
+import com.example.vetcare.utils.IntentUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VeterinaryService(
     viewModel: VeterinaryViewModel = viewModel(),
-    locationLabel: String = "Gurugram, India",
+    locationLabel: String = "Searching..",
     onBackClick: () -> Unit,
-    onBookClick: (String) -> Unit, // Passes clinic.id or clinic.placeId to Screen.Appointment.route
-    onCallClick: (String) -> Unit
+    onViewDetailsClick: (FirestoreClinicItem) -> Unit,
+    onCallClick: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val categories = listOf("All", "General Vet", "Vaccination", "Surgery", "Dental")
+    val specialties = listOf("All", "General Vet", "Vaccination", "Surgery", "Dental")
+    var showSortMenu by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        viewModel.onPermissionResult(context, granted)
+    }
+
+    LaunchedEffect(locationLabel) {
+        viewModel.setFallbackLocationLabel(locationLabel)
+    }
+
+    LaunchedEffect(Unit) {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
+    }
 
     Scaffold(
-        modifier = Modifier
-            .systemBarsPadding(),
+        modifier = Modifier.systemBarsPadding(),
         containerColor = Color(0xFFF8FAFC),
         topBar = {
             Row(
@@ -82,9 +114,16 @@ fun VeterinaryService(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = DarkBlue)
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = DarkBlue
+                        )
                     }
                     Text(
                         text = "Veterinary Clinics",
@@ -96,8 +135,9 @@ fun VeterinaryService(
                     )
                 }
 
-                // Compact Location Pill
+                // Active Location Pill (tappable to refresh GPS)
                 Surface(
+                    onClick = { viewModel.refreshUserLocation(context, autoSwitchToRadius = true) },
                     shape = RoundedCornerShape(16.dp),
                     color = Color(0xFFE0F2F1)
                 ) {
@@ -107,17 +147,18 @@ fun VeterinaryService(
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(
-                            Icons.Default.LocationOn,
-                            contentDescription = null,
+                            Icons.Default.MyLocation,
+                            contentDescription = "Refresh Location",
                             tint = Color(0xFF0F766E),
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = locationLabel,
+                            text = uiState.userLocation?.displayLabel ?: locationLabel,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFF0F766E),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -129,14 +170,14 @@ fun VeterinaryService(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. Search Bar
+            // 1. Search Bar (Clinic, Doctor, Specialty, City, Area)
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = viewModel::onSearchQueryChange,
                 placeholder = {
                     Text(
-                        "Search doctors, clinics...",
-                        fontSize = 13.sp,
+                        "Search clinic, doctor, specialty, city...",
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -161,25 +202,68 @@ fun VeterinaryService(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .height(48.dp)
             )
 
-            // 2. Specialty Filter Chips
+            // 2. Distance / City / Full List Filter Chips
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(vertical = 2.dp)
             ) {
-                items(categories) { category ->
-                    val isSelected = uiState.selectedCategory == category
+                items(DistanceFilterOption.entries) { option ->
+                    val isSelected = uiState.selectedDistanceFilter == option
                     FilterChip(
                         selected = isSelected,
-                        onClick = { viewModel.onCategorySelect(category) },
+                        onClick = {
+                            if (option.radiusKm != null && uiState.userLocation == null) {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                            viewModel.onDistanceFilterSelect(option)
+                        },
                         label = {
                             Text(
-                                text = category,
-                                fontSize = 12.sp,
+                                text = option.label,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0F766E),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF334155)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = Color(0xFFCBD5E1)
+                        )
+                    )
+                }
+            }
+
+            // 3. Specialty Filter Chips
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 4.dp)
+            ) {
+                items(specialties) { specialty ->
+                    val isSelected = uiState.selectedSpecialty == specialty
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { viewModel.onSpecialtySelect(specialty) },
+                        label = {
+                            Text(
+                                text = specialty,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                             )
                         },
@@ -198,7 +282,144 @@ fun VeterinaryService(
                 }
             }
 
-            // 3. Content States (Loading / Error / Empty / List)
+            // 4. Dual Result Counter + Sort Dropdown Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${uiState.filteredCount} Clinics Found",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkBlue,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${uiState.totalAvailableCount} clinics available in total",
+                        fontSize = 10.sp,
+                        color = Color(0xFF64748B),
+                        maxLines = 1
+                    )
+                }
+
+                Box {
+                    Surface(
+                        onClick = { showSortMenu = true },
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Sort",
+                                tint = DarkBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = uiState.selectedSortOption.label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DarkBlue,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false },
+                        containerColor = Color.White
+                    ) {
+                        ClinicSortOption.entries.forEach { sortOption ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = sortOption.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (uiState.selectedSortOption == sortOption) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                        color = if (uiState.selectedSortOption == sortOption) {
+                                            Color(0xFF0F766E)
+                                        } else {
+                                            Color(0xFF1E293B)
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.onSortOptionSelect(sortOption)
+                                    showSortMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. Location Fallback Banner (when Permission Denied or GPS Off during radius filter)
+            if (uiState.needsLocationBanner) {
+                Surface(
+                    color = Color(0xFFFEF3C7),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (uiState.locationStatus == LocationStatus.GPS_DISABLED) {
+                                "GPS is off. Showing ${uiState.activeCityName} clinics."
+                            } else {
+                                "Location permission needed for KM distance."
+                            },
+                            fontSize = 11.sp,
+                            color = Color(0xFF92400E),
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = {
+                                if (uiState.locationStatus == LocationStatus.GPS_DISABLED) {
+                                    context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                } else {
+                                    permissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                text = if (uiState.locationStatus == LocationStatus.GPS_DISABLED) "Turn On" else "Allow",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F766E)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Listing Content
             when {
                 uiState.isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -206,25 +427,74 @@ fun VeterinaryService(
                     }
                 }
                 uiState.errorMessage != null -> {
-                    Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(text = uiState.errorMessage ?: "Error", color = Color(0xFFDC2626), fontSize = 13.sp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = uiState.errorMessage ?: "Unable to load clinics",
+                            color = Color(0xFFDC2626),
+                            fontSize = 13.sp
+                        )
                     }
                 }
-                uiState.filteredClinics.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(text = "No veterinary clinics found.", color = Color(0xFF64748B), fontSize = 14.sp)
+                uiState.displayedClinics.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "No clinics match your current filter.",
+                                color = Color(0xFF475569),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (uiState.selectedDistanceFilter != DistanceFilterOption.FULL_LIST) {
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.onDistanceFilterSelect(DistanceFilterOption.FULL_LIST)
+                                    }
+                                ) {
+                                    Text("Show Full List (${uiState.totalAvailableCount})", fontSize = 12.sp)
+                                }
+                            }
+                        }
                     }
                 }
                 else -> {
                     LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(uiState.filteredClinics, key = { it.id }) { clinic ->
+                        items(
+                            items = uiState.displayedClinics,
+                            key = { it.clinic.id }
+                        ) { item ->
                             DiscoveryVetCard(
-                                clinic = clinic,
-                                onCardClick = { onBookClick(clinic.id.ifBlank { clinic.placeId }) },
-                                onCallClick = { onCallClick(clinic.phone) }
+                                item = item,
+                                onViewDetailsClick = { onViewDetailsClick(item.clinic) },
+                                onCallClick = {
+                                    if (item.clinic.phone.isNotBlank()) {
+                                        IntentUtils.openDialer(context, item.clinic.phone)
+                                        onCallClick(item.clinic.phone)
+                                    }
+                                },
+                                onDirectionClick = {
+                                    val target = if (item.clinic.hasValidCoordinates) {
+                                        "${item.clinic.latitude},${item.clinic.longitude}"
+                                    } else {
+                                        item.clinic.direction.ifBlank { item.clinic.address }
+                                    }
+                                    IntentUtils.openGoogleMapsDirections(context, target)
+                                }
                             )
                         }
                     }
@@ -236,125 +506,267 @@ fun VeterinaryService(
 
 @Composable
 fun DiscoveryVetCard(
-    clinic: FirestoreClinicItem,
-    onCardClick: () -> Unit,
-    onCallClick: () -> Unit
+    item: ClinicWithDistance,
+    onViewDetailsClick: () -> Unit,
+    onCallClick: () -> Unit,
+    onDirectionClick: () -> Unit
 ) {
+    val clinic = item.clinic
+
     Surface(
-        onClick = onCardClick,
+        onClick = onViewDetailsClick,
         shape = RoundedCornerShape(14.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(
+            modifier = Modifier.padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AsyncImage(
-                model = clinic.imageUrl,
-                contentDescription = clinic.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFE2E8F0))
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = clinic.name,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkBlue,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                AsyncImage(
+                    model = clinic.primaryImageUrl.ifBlank { clinic.fallbackImageRes },
+                    contentDescription = clinic.displayClinicName,
+                    placeholder = painterResource(id = clinic.fallbackImageRes),
+                    error = painterResource(id = clinic.fallbackImageRes),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(clinic.avatarBg)
                 )
 
-                val subtitle = buildString {
-                    append(clinic.specialty.ifBlank { "General Vet" })
-                    if (clinic.experience.isNotBlank()) append(" • ${clinic.experience}")
-                }
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = Color(0xFF475569),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = clinic.address,
-                    fontSize = 11.sp,
-                    color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(Modifier.height(2.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Golden Rating Pill
-                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
-                            Text(clinic.rating.ifBlank { "4.5" }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Clinic Name + Verified Tick
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = clinic.displayClinicName,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkBlue,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (clinic.isVerified) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = "Verified",
+                                tint = Color(0xFF0F766E),
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
 
-                    // Distance Pill
-                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF1F5F9)) {
+                    // Doctor Name (if available)
+                    if (clinic.displayDoctorName.isNotBlank()) {
                         Text(
-                            text = clinic.distance.ifBlank { "1.2 km" },
-                            color = Color(0xFF1E3A5F),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            text = clinic.displayDoctorName,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF0F766E),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    // Open/Closed Pill
-                    val statusBg = if (clinic.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                    val statusText = if (clinic.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C)
-                    Surface(shape = RoundedCornerShape(6.dp), color = statusBg) {
+                    // Specialty & Experience
+                    val subtitle = buildString {
+                        append(clinic.specialty.ifBlank { "General Vet" })
+                        if (clinic.experience.isNotBlank()) append(" • ${clinic.experience}")
+                    }
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = Color(0xFF475569),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    // Address
+                    if (clinic.address.isNotBlank()) {
                         Text(
-                            text = if (clinic.isOpen) "Open" else "Closed",
-                            color = statusText,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            text = clinic.address,
+                            fontSize = 11.sp,
+                            color = Color(0xFF64748B),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            // Stacked Action Buttons
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(
-                    onClick = onCallClick,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color(0xFFE0F2F1), CircleShape)
-                ) {
-                    Icon(Icons.Default.Call, contentDescription = "Call", tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
+            // Status & Metrics Badges Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Golden Rating + Review Count Pill
+                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        val ratingText = if (clinic.reviewCount > 0) {
+                            "${clinic.rating.ifBlank { "4.5" }} (${clinic.reviewCount})"
+                        } else {
+                            clinic.rating.ifBlank { "4.5" }
+                        }
+                        Text(
+                            text = ratingText,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
-                IconButton(
-                    onClick = onCardClick,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color(0xFF1E3A5F), CircleShape)
+                // Distance Pill
+                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF1F5F9)) {
+                    Text(
+                        text = item.formattedDistance,
+                        color = DarkBlue,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+
+                // Consultation Fee Pill
+                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE0F2F1)) {
+                    Text(
+                        text = "Fee: ${clinic.formattedFee}",
+                        color = Color(0xFF0F766E),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+
+                // Open / Closed Pill
+                val statusBg = if (clinic.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                val statusText = if (clinic.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C)
+                Surface(shape = RoundedCornerShape(6.dp), color = statusBg) {
+                    Text(
+                        text = if (clinic.isOpen) "Open Now" else "Closed",
+                        color = statusText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            // Emergency Badge (when available)
+            if (clinic.emergencyAvailable) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFFFEF2F2),
+                    border = BorderStroke(1.dp, Color(0xFFFECACA))
                 ) {
-                    Icon(Icons.Default.CalendarMonth, contentDescription = "Book", tint = Color.White, modifier = Modifier.size(16.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.LocalHospital,
+                            contentDescription = null,
+                            tint = Color(0xFFDC2626),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "24x7 Emergency Service Available",
+                            color = Color(0xFFB91C1C),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color(0xFFF1F5F9))
+
+            // 3 Action Buttons: Call | Direction | View Details
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onCallClick,
+                    enabled = clinic.phone.isNotBlank(),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, Color(0xFF0F766E)),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Call,
+                        contentDescription = "Call",
+                        tint = Color(0xFF0F766E),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Call", fontSize = 11.sp, color = Color(0xFF0F766E), fontWeight = FontWeight.SemiBold)
+                }
+
+                OutlinedButton(
+                    onClick = onDirectionClick,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, DarkBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .height(34.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Directions,
+                        contentDescription = "Direction",
+                        tint = DarkBlue,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Direction", fontSize = 11.sp, color = DarkBlue, fontWeight = FontWeight.SemiBold)
+                }
+
+                Button(
+                    onClick = onViewDetailsClick,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1.25f)
+                        .height(34.dp)
+                ) {
+                    Text(
+                        text = "View Details",
+                        fontSize = 11.sp,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
             }
         }

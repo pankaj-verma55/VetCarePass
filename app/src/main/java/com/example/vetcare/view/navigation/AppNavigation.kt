@@ -37,6 +37,16 @@ import com.example.vetcare.view.Screen.GroomingDetailsScreen
 import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 import com.example.vetcare.view.Screen.ServicesCardScreen
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.vetcare.ViewModel.ClinicWithDistance
+import com.example.vetcare.ViewModel.VeterinaryViewModel
+import com.example.vetcare.view.Screen.ClinicDetailsScreen
 
 
 @Composable
@@ -50,6 +60,7 @@ fun AppNavigation(
     val groomingViewModel: GroomingViewModel = viewModel()
     val pharmacyViewModel: PharmacyViewModel = viewModel()
     val boardingViewModel: BoardingViewModel = viewModel()
+    val veterinaryViewModel: VeterinaryViewModel = viewModel()
     NavHost(
         navController = navController,
         startDestination = Screen.Onboarding.route
@@ -91,8 +102,14 @@ fun AppNavigation(
                 onSeeAllVeterinaryClick = {
                     navController.navigate(Screen.VeterinaryNearYou.route)
                 },
+//                onDoctorClick = { selectedVet ->
+//                    navController.navigate(Screen.Appointment.createRoute(selectedVet.id))
+//                },
                 onDoctorClick = { selectedVet ->
-                    navController.navigate(Screen.Appointment.createRoute(selectedVet.id))
+                    val targetId = selectedVet.id.ifBlank { selectedVet.placeId }
+                    if (targetId.isNotBlank()) {
+                        navController.navigate(Screen.ClinicDetails.createRoute(targetId))
+                    }
                 },
                 onAddDoctor = {
                     navController.navigate(Screen.AddClinic.route)
@@ -230,9 +247,14 @@ fun AppNavigation(
         composable(route = Screen.VetService.route) {
             val context = LocalContext.current
             VeterinaryService(
+                viewModel = veterinaryViewModel,
+                locationLabel = uiState.userLocation,
                 onBackClick = { navController.popBackStack() },
-                onBookClick = { vetId ->
-                    navController.navigate(Screen.Appointment.createRoute(vetId))
+                onViewDetailsClick = { clinic ->
+                    val targetId = clinic.id.ifBlank { clinic.placeId }
+                    if (targetId.isNotBlank()) {
+                        navController.navigate(Screen.ClinicDetails.createRoute(targetId))
+                    }
                 },
                 onCallClick = { phone ->
                     if (phone.isNotBlank()) {
@@ -355,5 +377,37 @@ fun AppNavigation(
                 onBookNowSuccess = { navController.popBackStack() }
             )
         }
+
+        composable(
+            route = Screen.ClinicDetails.route,
+            arguments = listOf(navArgument("clinicId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val clinicId = backStackEntry.arguments?.getString("clinicId") ?: ""
+            val vetUiState by veterinaryViewModel.uiState.collectAsStateWithLifecycle()
+
+            val matchedItem = vetUiState.displayedClinics.find {
+                it.clinic.id == clinicId || it.clinic.placeId == clinicId
+            } ?: vetUiState.allActiveClinics.find {
+                it.id == clinicId || it.placeId == clinicId
+            }?.let {
+                ClinicWithDistance(clinic = it, distanceKm = null, formattedDistance = it.distance)
+            }
+
+            if (matchedItem != null) {
+                ClinicDetailsScreen(
+                    clinic = matchedItem.clinic,
+                    formattedDistance = matchedItem.formattedDistance,
+                    onBackClick = { navController.popBackStack() },
+                    onBookAppointmentClick = { vetId ->
+                        navController.navigate(Screen.Appointment.createRoute(vetId))
+                    }
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFF0F766E))
+                }
+            }
+        }
+
     }
 }

@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val userName: String = "Pankaj",
-    val userLocation: String = "Gurugram, India",
+    val userLocation: String = "Searching...",
     val selectedTab: Int = 0,
     val services: List<ServiceCategory> = emptyList(),
     val vets: List<VetDoctor> = emptyList(),
