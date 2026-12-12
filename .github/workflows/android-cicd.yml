@@ -32,10 +32,10 @@ jobs:
           echo "MAPS_API_KEY=$MAPS_API_KEY" > local.properties
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
 
-          - name: 5. Build Debug APK
-              run: |
-                chmod +x gradlew
-                ./gradlew assembleDebug
+      - name: 5. Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: 6. Prepare Firebase Service Account
         env:
