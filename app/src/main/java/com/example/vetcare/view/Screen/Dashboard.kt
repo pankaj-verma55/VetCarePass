@@ -1,5 +1,8 @@
 package com.example.vetcare.view.Screen
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Map
@@ -47,11 +51,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.R
+import com.example.vetcare.ViewModel.HomeUiState
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.ServiceCategory
 import com.example.vetcare.ui.theme.*
 import com.example.vetcare.utils.IntentUtils
+import com.example.vetcare.utils.LocationHelper
+import com.example.vetcare.utils.UserGeoLocation
 
 
 //val services = listOf(
@@ -76,8 +83,32 @@ fun DashBoardScreen(
     onNotification: () -> Unit = {},
     onServicesCardClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     var showLocationDialog by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions.values.any { it }
+        if (granted) {
+            viewModel.detectCurrentCity(context)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (LocationHelper.hasLocationPermission(context)) {
+            viewModel.detectCurrentCity(context)
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
     LaunchedEffect(Unit) {
         val tenDoctorsList = listOf(
             FirestoreClinicItem(
@@ -295,6 +326,7 @@ fun DashBoardScreen(
                     item {
                         TopHeroBanner(
                             userName = uiState.userName,
+                            uiState = uiState,
                             userLocation = uiState.userLocation,
                             onNotification = onNotification,
                             onLocationClick = { showLocationDialog = true }
@@ -402,7 +434,7 @@ fun DashBoardScreen(
     // Location Picker Dialog
     if (showLocationDialog) {
         ChangeLocationDialog(
-            currentLocation = uiState.userLocation,
+            currentLocation = "uiState.userLocation",
             onDismiss = { showLocationDialog = false },
             onConfirmLocation = { newLoc ->
                 showLocationDialog = false
@@ -536,9 +568,10 @@ fun ChangeLocationDialog(
 @Composable
 private fun TopHeroBanner(
     userName: String,
-    userLocation: String,
+    uiState: HomeUiState,
     onLocationClick: () -> Unit,
-    onNotification: () -> Unit
+    onNotification: () -> Unit,
+    userLocation: UserGeoLocation?,
 ) {
     Column(
         modifier = Modifier
@@ -573,15 +606,34 @@ private fun TopHeroBanner(
                         fontSize = 14.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        modifier = Modifier.clickable{
-                            onLocationClick()
-                        },
-                        text = userLocation,
-                        color = Color(0xFF1F2933),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp
-                    )
+
+                    Row(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.MyLocation,
+                            contentDescription = "Refresh Location",
+                            tint = Color(0xFF0F766E),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        val cityText = listOfNotNull(
+                            uiState.selectedLocation.takeIf { it.isNotBlank() },
+                            uiState.userLocation?.displayLabel?.takeIf { it.isNotBlank() },
+                            uiState.activeCityName.takeIf { it.isNotBlank() && it != "-" }
+                        ).firstOrNull() ?: "Detecting..."
+                        Text(
+                            modifier = Modifier.clickable{
+                                onLocationClick()
+                            },
+                            text = cityText,
+                            color = Color(0xFF1F2933),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp
+                        )
+                    }
+
                 }
             }
 

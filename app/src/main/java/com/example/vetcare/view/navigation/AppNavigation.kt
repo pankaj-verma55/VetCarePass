@@ -248,7 +248,7 @@ fun AppNavigation(
             val context = LocalContext.current
             VeterinaryService(
                 viewModel = veterinaryViewModel,
-                locationLabel = uiState.userLocation,
+                locationLabel = uiState.userLocation.toString(),
                 onBackClick = { navController.popBackStack() },
                 onViewDetailsClick = { clinic ->
                     val targetId = clinic.id.ifBlank { clinic.placeId }

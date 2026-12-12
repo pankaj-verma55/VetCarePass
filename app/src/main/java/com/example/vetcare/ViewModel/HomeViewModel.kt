@@ -1,5 +1,6 @@
 package com.example.vetcare.ViewModel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
@@ -7,6 +8,8 @@ import com.example.vetcare.model.FirebaseRepository.VetRepository
 import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.ServiceCategory
 import com.example.vetcare.data.VetDoctor
+import com.example.vetcare.utils.LocationHelper
+import com.example.vetcare.utils.UserGeoLocation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,15 +18,22 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val userName: String = "Pankaj",
-    val userLocation: String = "Searching...",
+    val selectedLocation: String = "",
+    val userLocation: UserGeoLocation? = null,
+    val locationStatus: LocationStatus = LocationStatus.UNKNOWN,
     val selectedTab: Int = 0,
     val services: List<ServiceCategory> = emptyList(),
     val vets: List<VetDoctor> = emptyList(),
-    val isLoading: Boolean = false,
     val firestoreClinics: List<FirestoreClinicItem> = emptyList(),
     val isSavingClinic: Boolean = false,
-    val statusMessage: String? = null
-)
+    val statusMessage: String? = null,
+    val isLoading: Boolean = true
+) {
+    val activeCityName: String
+        get() = selectedLocation.substringBefore(",").trim().takeIf { it.isNotBlank() }
+            ?: userLocation?.city?.takeIf { it.isNotBlank() }
+            ?: ""
+}
 
 class HomeViewModel(
     private val repository: VetRepository = VetRepository(),
@@ -37,6 +47,36 @@ class HomeViewModel(
         loadDashboardData()
         observeFirestoreClinics()
     }
+    fun detectCurrentCity(context: Context) {
+        if (!LocationHelper.hasLocationPermission(context)) {
+            _uiState.update { it.copy(locationStatus = LocationStatus.PERMISSION_DENIED) }
+            return
+        }
+        if (!LocationHelper.isGpsEnabled(context)) {
+            _uiState.update { it.copy(locationStatus = LocationStatus.GPS_DISABLED) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(locationStatus = LocationStatus.DETECTING) }
+            val geo = LocationHelper.fetchCurrentLocation(context)
+            if (geo != null) {
+                _uiState.update { current ->
+                    current.copy(
+                        userLocation = geo,
+                        selectedLocation = current.selectedLocation.ifBlank {
+                            geo.displayLabel.ifBlank { geo.city }
+                        },
+                        locationStatus = LocationStatus.GRANTED
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(locationStatus = LocationStatus.GPS_DISABLED) }
+            }
+        }
+    }
+
+
 
     private fun loadDashboardData() {
         _uiState.update {
@@ -101,7 +141,7 @@ class HomeViewModel(
     }
     fun updateLocation(newLocation: String) {
         if (newLocation.isNotBlank()) {
-            _uiState.update { it.copy(userLocation = newLocation.trim()) }
+            _uiState.update { it.copy(selectedLocation = newLocation.trim()) }
             // Optional: re-fetch or filter clinics based on newLocation
         }
     }
