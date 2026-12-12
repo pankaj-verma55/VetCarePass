@@ -48,8 +48,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.R
 import com.example.vetcare.ViewModel.HomeViewModel
-import com.example.vetcare.model.data.FirestoreClinicItem
-import com.example.vetcare.model.data.ServiceCategory
+import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.ServiceCategory
 import com.example.vetcare.ui.theme.*
 import com.example.vetcare.utils.IntentUtils
 

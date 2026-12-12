@@ -4,7 +4,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.PetFoodViewModel
-import com.example.vetcare.model.data.PetFoodItem
+import com.example.vetcare.data.PetFoodItem
 import com.example.vetcare.ui.theme.DarkBlue
 
 @OptIn(ExperimentalMaterial3Api::class)

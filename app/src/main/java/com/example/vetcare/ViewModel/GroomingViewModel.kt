@@ -1,7 +1,7 @@
 package com.example.vetcare.ViewModel
 
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
-import com.example.vetcare.model.data.GroomingSalonItem
+import com.example.vetcare.data.GroomingSalonItem
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow

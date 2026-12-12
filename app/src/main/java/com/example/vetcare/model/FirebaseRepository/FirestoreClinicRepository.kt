@@ -1,21 +1,17 @@
 package com.example.vetcare.model.FirebaseRepository
 
-import android.util.Log
-import com.example.vetcare.model.data.BoardingFacilityItem
-import com.example.vetcare.model.data.FirestoreClinicItem
-import com.example.vetcare.model.data.GroomingSalonItem
-import com.example.vetcare.model.data.NotificationItem
-import com.example.vetcare.model.data.PetFoodItem
-import com.example.vetcare.model.data.PharmacyItem
+import com.example.vetcare.data.BoardingFacilityItem
+import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.GroomingSalonItem
+import com.example.vetcare.data.NotificationItem
+import com.example.vetcare.data.PetFoodItem
+import com.example.vetcare.data.PharmacyItem
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 
 class FirestoreClinicRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()

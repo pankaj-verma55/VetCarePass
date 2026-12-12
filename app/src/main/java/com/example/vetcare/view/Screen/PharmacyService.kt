@@ -57,7 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.PharmacyViewModel
-import com.example.vetcare.model.data.PharmacyItem
+import com.example.vetcare.data.PharmacyItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

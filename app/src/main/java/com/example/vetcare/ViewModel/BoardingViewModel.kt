@@ -1,17 +1,14 @@
 package com.example.vetcare.ViewModel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
-import com.example.vetcare.model.data.BoardingFacilityItem
-import kotlinx.coroutines.NonCancellable
+import com.example.vetcare.data.BoardingFacilityItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class BoardingUiState(
     val isLoading: Boolean = true,

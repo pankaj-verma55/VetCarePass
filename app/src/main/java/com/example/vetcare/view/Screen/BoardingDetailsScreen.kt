@@ -1,6 +1,6 @@
 package com.example.vetcare.view.Screen
 
-import com.example.vetcare.model.data.BoardingFacilityItem
+import com.example.vetcare.data.BoardingFacilityItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

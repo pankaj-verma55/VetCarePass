@@ -1,6 +1,5 @@
-package com.example.vetcare.model.data
+package com.example.vetcare.data
 
-import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import com.example.vetcare.R
 import com.google.firebase.firestore.Exclude
@@ -86,17 +85,23 @@ data class FirestoreClinicItem(
      * - If only 1 URL is present, returns a 1-item list (no empty slides).
      * - If none are present, returns emptyList() so UI shows 1 fallback placeholder.
      */
+//    @get:Exclude
+//    val galleryImages: List<String>
+//        get() = buildList {
+//            if (clinicImageUrl.isNotBlank()) add(clinicImageUrl.trim())
+//            if (doctorImageUrl.isNotBlank()) add(doctorImageUrl.trim())
+//            if (imageUrl.isNotBlank()) add(imageUrl.trim())
+//            doctors.filter { it.isActive }.forEach { doc ->
+//                if (doc.doctorImageUrl.isNotBlank()) add(doc.doctorImageUrl.trim())
+//                if (doc.imageUrl.isNotBlank()) add(doc.imageUrl.trim())
+//            }
+//        }.distinct()
     @get:Exclude
     val galleryImages: List<String>
-        get() = buildList {
-            if (clinicImageUrl.isNotBlank()) add(clinicImageUrl.trim())
-            if (doctorImageUrl.isNotBlank()) add(doctorImageUrl.trim())
-            if (imageUrl.isNotBlank()) add(imageUrl.trim())
-            doctors.filter { it.isActive }.forEach { doc ->
-                if (doc.doctorImageUrl.isNotBlank()) add(doc.doctorImageUrl.trim())
-                if (doc.imageUrl.isNotBlank()) add(doc.imageUrl.trim())
-            }
-        }.distinct()
+        get() = listOf(clinicImageUrl, doctorImageUrl, imageUrl)
+            .map { it.trim() }
+            .filter { it.isNotBlank() && (it.startsWith("http://") || it.startsWith("https://")) }
+            .distinct()
 
     @get:Exclude
     val primaryImageUrl: String
@@ -132,15 +137,8 @@ data class FirestoreClinicItem(
             Color(0xFFDDE7F0)
         }
 
-    @get:Exclude
-    @get:DrawableRes
-    val fallbackImageRes: Int
-        get() = when (id) {
-            "vet_1", "vet_7" -> R.drawable.img_doctor
-            "vet_2", "vet_8" -> R.drawable.img_doctor1
-            "vet_3", "vet_9" -> R.drawable.img_doctor2
-            "vet_4", "vet_10" -> R.drawable.img_doctor3
-            "vet_5" -> R.drawable.img_doctor4
-            else -> R.drawable.img_doctor5
-        }
+    @Exclude
+    val fallbackImageRes: Int = when (id) {
+        else -> R.drawable.placeholder
+    }
 }

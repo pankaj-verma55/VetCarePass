@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.VeterinaryViewModel
-import com.example.vetcare.model.data.FirestoreClinicItem
+import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.ui.theme.DarkBlue
 import android.Manifest
 import android.content.Intent
@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.example.vetcare.ViewModel.*
 import com.example.vetcare.utils.IntentUtils
+import com.example.vetcare.utils.LocationHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,20 +87,53 @@ fun VeterinaryService(
     ) { perms ->
         val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        viewModel.onPermissionResult(context, granted)
+        if (granted) {
+            viewModel.startLiveLocationTracking(context)
+        } else {
+            viewModel.onPermissionResult(context, false)
+        }
     }
 
     LaunchedEffect(locationLabel) {
-        viewModel.setFallbackLocationLabel(locationLabel)
+        if (locationLabel.isNotBlank() && !locationLabel.startsWith("Searching", ignoreCase = true)) {
+            viewModel.setFallbackLocationLabel(locationLabel)
+        }
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                LocationHelper.hasLocationPermission(context) &&
+                LocationHelper.isGpsEnabled(context)
+            ) {
+                viewModel.startLiveLocationTracking(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.stopLiveLocationTracking()
+        }
     }
 
     LaunchedEffect(Unit) {
-        permissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
+        if (LocationHelper.hasLocationPermission(context)) {
+            viewModel.startLiveLocationTracking(context)
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
             )
-        )
+        }
+    }
+    // ADD THIS right after LaunchedEffect(Unit) { ... }:
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.stopLiveLocationTracking()
+        }
     }
 
     Scaffold(
@@ -137,7 +171,7 @@ fun VeterinaryService(
 
                 // Active Location Pill (tappable to refresh GPS)
                 Surface(
-                    onClick = { viewModel.refreshUserLocation(context, autoSwitchToRadius = true) },
+                    onClick = { viewModel.startLiveLocationTracking(context) },
                     shape = RoundedCornerShape(16.dp),
                     color = Color(0xFFE0F2F1)
                 ) {
@@ -152,8 +186,13 @@ fun VeterinaryService(
                             tint = Color(0xFF0F766E),
                             modifier = Modifier.size(13.dp)
                         )
+                        val pillText = listOfNotNull(
+                            uiState.userLocation?.displayLabel?.takeIf { it.isNotBlank() },
+                            uiState.activeCityName.takeIf { it.isNotBlank() && it != "-" },
+                            locationLabel.takeIf { it.isNotBlank() && !it.startsWith("Searching", ignoreCase = true) }
+                        ).firstOrNull() ?: "Detecting..."
                         Text(
-                            text = uiState.userLocation?.displayLabel ?: locationLabel,
+                            text = pillText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFF0F766E),

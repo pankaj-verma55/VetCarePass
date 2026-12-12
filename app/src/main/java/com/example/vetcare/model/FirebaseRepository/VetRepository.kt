@@ -4,8 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.ui.graphics.Color
 import com.example.vetcare.R
-import com.example.vetcare.model.data.ServiceCategory
-import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.data.ServiceCategory
+import com.example.vetcare.data.VetDoctor
 import com.example.vetcare.ui.icon.PetCareIcons
 
 class VetRepository {

@@ -41,7 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.data.VetDoctor
 import com.example.vetcare.utils.IntentUtils.openDialer
 import com.example.vetcare.utils.IntentUtils.openGoogleMapsDirections
 import kotlinx.coroutines.Dispatchers

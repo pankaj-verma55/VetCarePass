@@ -1,4 +1,4 @@
-package com.example.vetcare.model.data
+package com.example.vetcare.data
 
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color

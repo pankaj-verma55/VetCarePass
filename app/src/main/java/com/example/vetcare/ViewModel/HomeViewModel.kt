@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
 import com.example.vetcare.model.FirebaseRepository.VetRepository
-import com.example.vetcare.model.data.FirestoreClinicItem
-import com.example.vetcare.model.data.ServiceCategory
-import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.ServiceCategory
+import com.example.vetcare.data.VetDoctor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

@@ -1,0 +1,124 @@
+package com.example.vetcare.data.remote.places
+
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+class GooglePlacesDiscoverySource(
+    private val apiKey: String
+) : ClinicDiscoverySource {
+
+    override suspend fun searchNearbyClinics(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double
+    ): Result<List<DiscoveredClinicDto>> = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) {
+            Log.e("GooglePlaces", "MAPS_API_KEY is blank! Check local.properties and rebuild.")
+            return@withContext Result.success(emptyList())
+        }
+
+        val url = URL("https://places.googleapis.com/v1/places:searchNearby")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("X-Goog-Api-Key", apiKey)
+            setRequestProperty(
+                "X-Goog-FieldMask",
+                "places.id,places.displayName,places.formattedAddress," +
+                        "places.addressComponents,places.location,places.internationalPhoneNumber," +
+                        "places.rating,places.userRatingCount,places.regularOpeningHours"
+            )
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 10_000
+        }
+
+        try {
+            val body = JSONObject().apply {
+                put("includedTypes", JSONArray().put("veterinary_care"))
+                put("maxResultCount", 20)
+                put("locationRestriction", JSONObject().apply {
+                    put("circle", JSONObject().apply {
+                        put("center", JSONObject().apply {
+                            put("latitude", latitude)
+                            put("longitude", longitude)
+                        })
+                        put("radius", radiusMeters)
+                    })
+                })
+            }
+
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+
+            val responseCode = conn.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                Log.e("GooglePlaces", "HTTP $responseCode: $errorBody")
+                return@withContext Result.failure(Exception("Places API ($responseCode): $errorBody"))
+            }
+
+            val root = JSONObject(conn.inputStream.bufferedReader().readText())
+            val places = root.optJSONArray("places") ?: JSONArray()
+            val results = mutableListOf<DiscoveredClinicDto>()
+
+            for (i in 0 until places.length()) {
+                val p = places.optJSONObject(i) ?: continue
+                val placeId = p.optString("id", "")
+                if (placeId.isBlank()) continue
+
+                val (city, countryCode) = parseLocalityAndCountry(p.optJSONArray("addressComponents"))
+                val loc = p.optJSONObject("location")
+
+                results.add(
+                    DiscoveredClinicDto(
+                        placeId = placeId,
+                        clinicName = p.optJSONObject("displayName")?.optString("text", "").orEmpty(),
+                        fullAddress = p.optString("formattedAddress", ""),
+                        city = city,
+                        countryCode = countryCode,
+                        latitude = loc?.optDouble("latitude") ?: 0.0,
+                        longitude = loc?.optDouble("longitude") ?: 0.0,
+                        phone = p.optString("internationalPhoneNumber", ""),
+                        rating = p.optDouble("rating", 4.5).toString(),
+                        reviewCount = p.optInt("userRatingCount", 0),
+                        openHours = p.optJSONObject("regularOpeningHours")
+                            ?.optJSONArray("weekdayDescriptions")?.optString(0, "").orEmpty()
+                    )
+                )
+            }
+
+            Log.d("GooglePlaces", "Fetched ${results.size} nearby clinics from Google Places API")
+            Result.success(results)
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Network/Parsing error: ${e.message}", e)
+            Result.failure(e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun parseLocalityAndCountry(components: JSONArray?): Pair<String, String> {
+        if (components == null) return Pair("", "")
+        var city = ""
+        var country = ""
+        for (i in 0 until components.length()) {
+            val comp = components.optJSONObject(i) ?: continue
+            val types = comp.optJSONArray("types") ?: continue
+            val typeList = (0 until types.length()).map { types.optString(it) }
+            if ("locality" in typeList && city.isBlank()) {
+                city = comp.optString("longText", "")
+            } else if ("administrative_area_level_2" in typeList && city.isBlank()) {
+                city = comp.optString("longText", "")
+            }
+            if ("country" in typeList) {
+                country = comp.optString("shortText", "")
+            }
+        }
+        return Pair(city, country)
+    }
+}

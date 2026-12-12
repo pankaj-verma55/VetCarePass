@@ -30,8 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.HomeViewModel
-import com.example.vetcare.model.data.FirestoreClinicItem
-import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.ui.theme.*
 import com.example.vetcare.utils.IntentUtils.openDialer
 

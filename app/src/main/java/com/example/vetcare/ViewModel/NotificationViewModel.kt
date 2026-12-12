@@ -3,7 +3,7 @@ package com.example.vetcare.ViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
-import com.example.vetcare.model.data.NotificationItem
+import com.example.vetcare.data.NotificationItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

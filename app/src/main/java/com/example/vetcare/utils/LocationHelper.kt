@@ -16,6 +16,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.coroutines.resume
+import android.os.Looper
+import com.google.android.gms.location.*
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import java.util.concurrent.ConcurrentHashMap
 
 data class UserGeoLocation(
     val latitude: Double,
@@ -25,6 +31,8 @@ data class UserGeoLocation(
 )
 
 object LocationHelper {
+
+    private val clinicCoordsCache = ConcurrentHashMap<String, Pair<Double, Double>>()
 
     fun hasLocationPermission(context: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(
@@ -41,6 +49,93 @@ object LocationHelper {
             ?: return false
         return manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
                 manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    }
+
+    /**
+     * Continuously emits the user's live GPS location every 1 second (1000 ms)
+     * as the user moves from one place to another. 100% free (uses device GPS).
+     */
+    @SuppressLint("MissingPermission")
+    fun observeLiveLocationEverySecond(context: Context): Flow<UserGeoLocation> = callbackFlow {
+        if (!hasLocationPermission(context) || !isGpsEnabled(context)) {
+            close()
+            return@callbackFlow
+        }
+
+        val fusedClient = LocationServices.getFusedLocationProviderClient(context)
+
+        // Emit cached location immediately so distance appears with 0ms delay
+        fusedClient.lastLocation.addOnSuccessListener { loc ->
+            if (loc != null) {
+                trySend(UserGeoLocation(loc.latitude, loc.longitude))
+            }
+        }
+
+        // Request live updates every 1000 ms (1 second)
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+            .setMinUpdateIntervalMillis(1000L)
+            .setMinUpdateDistanceMeters(1f) // Emits whenever user moves >= 1 meter
+            .build()
+
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val loc = result.lastLocation ?: return
+                trySend(
+                    UserGeoLocation(
+                        latitude = loc.latitude,
+                        longitude = loc.longitude
+                    )
+                )
+            }
+        }
+
+        fusedClient.requestLocationUpdates(
+            locationRequest,
+            callback,
+            Looper.getMainLooper()
+        )
+
+        awaitClose {
+            fusedClient.removeLocationUpdates(callback)
+        }
+    }
+
+    /**
+     * Converts a clinic's text address (e.g. "Sector 11, Panchkula") to (lat, lng)
+     * using Android's free on-device Geocoder when admin didn't enter coordinates.
+     */
+    @Suppress("DEPRECATION")
+    suspend fun resolveClinicCoordsFromAddress(
+        clinicId: String,
+        fullAddress: String,
+        context: Context
+    ): Pair<Double, Double>? {
+        if (fullAddress.isBlank()) return null
+        clinicCoordsCache[clinicId]?.let { return it }
+
+        return withContext(Dispatchers.IO) {
+            try {
+                if (!Geocoder.isPresent()) return@withContext null
+                val geocoder = Geocoder(context, Locale.getDefault())
+                val coords = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    suspendCancellableCoroutine { cont ->
+                        geocoder.getFromLocationName(fullAddress, 1) { list ->
+                            val first = list.firstOrNull()
+                            cont.resume(first?.let { Pair(it.latitude, it.longitude) })
+                        }
+                    }
+                } else {
+                    geocoder.getFromLocationName(fullAddress, 1)?.firstOrNull()
+                        ?.let { Pair(it.latitude, it.longitude) }
+                }
+                if (coords != null) {
+                    clinicCoordsCache[clinicId] = coords
+                }
+                coords
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")

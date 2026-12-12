@@ -18,8 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vetcare.ViewModel.HomeViewModel
-import com.example.vetcare.model.data.FirestoreClinicItem
-import com.example.vetcare.model.data.VetDoctor
+import com.example.vetcare.data.FirestoreClinicItem
 import kotlin.collections.filter
 
 @OptIn(ExperimentalMaterial3Api::class)

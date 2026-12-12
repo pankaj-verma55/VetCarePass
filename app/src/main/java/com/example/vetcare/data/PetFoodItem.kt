@@ -1,4 +1,4 @@
-package com.example.vetcare.model.data
+package com.example.vetcare.data
 
 data class PetFoodItem(
     val id: String = "",

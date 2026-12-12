@@ -1,13 +1,19 @@
 package com.example.vetcare.ViewModel
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.vetcare.BuildConfig
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
-import com.example.vetcare.model.data.FirestoreClinicItem
+import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.remote.places.GooglePlacesDiscoverySource
+import com.example.vetcare.data.repository.ClinicSyncRepository
+import com.example.vetcare.data.repository.FirebaseClinicSyncRepository
 import com.example.vetcare.utils.DistanceUtils
 import com.example.vetcare.utils.LocationHelper
 import com.example.vetcare.utils.UserGeoLocation
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,7 +62,7 @@ data class VeterinaryUiState(
     val errorMessage: String? = null,
     val displayedClinics: List<ClinicWithDistance> = emptyList(),
     val selectedSpecialty: String = "All",
-    val selectedDistanceFilter: DistanceFilterOption = DistanceFilterOption.FULL_LIST,
+    val selectedDistanceFilter: DistanceFilterOption = DistanceFilterOption.CURRENT_CITY,
     val selectedSortOption: ClinicSortOption = ClinicSortOption.NEAREST_FIRST,
     val userLocation: UserGeoLocation? = null,
     val fallbackCity: String = "-",
@@ -78,15 +84,24 @@ data class VeterinaryUiState(
 }
 
 class VeterinaryViewModel(
-    private val repository: FirestoreClinicRepository = FirestoreClinicRepository()
+    private val repository: FirestoreClinicRepository = FirestoreClinicRepository(),
+    private val syncRepository: ClinicSyncRepository = FirebaseClinicSyncRepository(
+        discoverySource = GooglePlacesDiscoverySource(apiKey = BuildConfig.MAPS_API_KEY)
+    )
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VeterinaryUiState())
     val uiState: StateFlow<VeterinaryUiState> = _uiState.asStateFlow()
+    // Inside VeterinaryViewModel.kt:
+    private var locationTrackingJob: Job? = null
+
+    private var hasSyncedCurrentZone = false
 
     init {
         observeClinics()
     }
+
+
 
     private fun observeClinics() {
         viewModelScope.launch {
@@ -123,6 +138,104 @@ class VeterinaryViewModel(
                 }
             }
         }
+    }
+
+    // Inside VeterinaryViewModel.kt:
+
+    fun startLiveLocationTracking(context: Context) {
+        if (!LocationHelper.hasLocationPermission(context)) {
+            _uiState.update { it.copy(locationStatus = LocationStatus.PERMISSION_DENIED) }
+            return
+        }
+        if (!LocationHelper.isGpsEnabled(context)) {
+            _uiState.update { it.copy(locationStatus = LocationStatus.GPS_DISABLED) }
+            return
+        }
+
+        // Resolve coordinates on-device for any clinic saved with address-only
+        viewModelScope.launch {
+            val currentClinics = _uiState.value.allActiveClinics
+            val enriched = currentClinics.map { clinic ->
+                if (clinic.hasValidCoordinates) {
+                    clinic
+                } else {
+                    val query = listOf(clinic.address, clinic.area, clinic.city)
+                        .filter { it.isNotBlank() }
+                        .joinToString(", ")
+                    val resolved = LocationHelper.resolveClinicCoordsFromAddress(
+                        clinicId = clinic.id,
+                        fullAddress = query,
+                        context = context
+                    )
+                    if (resolved != null) {
+                        clinic.copy(latitude = resolved.first, longitude = resolved.second)
+                    } else {
+                        clinic
+                    }
+                }
+            }
+            _uiState.update { it.copy(allActiveClinics = enriched) }
+        }
+
+        // Collect user's GPS position every 1 second
+        locationTrackingJob?.cancel()
+        locationTrackingJob = viewModelScope.launch {
+            var resolvedCity = ""
+            LocationHelper.observeLiveLocationEverySecond(context).collect { liveGeo ->
+                // Resolve city name once when first coordinate arrives (0 extra calls on subsequent seconds)
+                if (resolvedCity.isBlank()) {
+                    val initialGeo = LocationHelper.fetchCurrentLocation(context)
+                    resolvedCity = initialGeo?.city.orEmpty()
+                }
+
+                // PASTE HERE: Syncs nearby 20 km clinics to Firestore once per session
+                if (!hasSyncedCurrentZone) {
+                    hasSyncedCurrentZone = true
+                    viewModelScope.launch {
+                        syncRepository.syncNearbyClinicsIfNeeded(
+                            latitude = liveGeo.latitude,
+                            longitude = liveGeo.longitude,
+                            radiusKm = 40.0
+                        )
+                        Log.d("ClinicSync", "GPS received: ${liveGeo.latitude}, ${liveGeo.longitude}")
+                    }
+                }
+
+                val enrichedGeo = liveGeo.copy(
+                    city = resolvedCity,
+                    displayLabel = resolvedCity.ifBlank { "Current Location" }
+                )
+
+                _uiState.update { current ->
+                    val updated = current.copy(
+                        userLocation = enrichedGeo,
+                        fallbackCity = resolvedCity.ifBlank { current.fallbackCity },
+                        locationStatus = LocationStatus.GRANTED
+                    )
+                    updated.copy(
+                        displayedClinics = computeDisplayedList(
+                            clinics = updated.allActiveClinics,
+                            userLoc = enrichedGeo,
+                            fallbackCity = updated.activeCityName,
+                            distanceFilter = updated.selectedDistanceFilter,
+                            specialty = updated.selectedSpecialty,
+                            query = updated.searchQuery,
+                            sortOption = updated.selectedSortOption
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun stopLiveLocationTracking() {
+        locationTrackingJob?.cancel()
+        locationTrackingJob = null
+    }
+
+    override fun onCleared() {
+        stopLiveLocationTracking()
+        super.onCleared()
     }
 
     fun setFallbackLocationLabel(locationLabel: String) {
@@ -189,7 +302,7 @@ class VeterinaryViewModel(
 
     fun onPermissionResult(context: Context, isGranted: Boolean) {
         if (isGranted) {
-            refreshUserLocation(context, autoSwitchToRadius = true)
+            startLiveLocationTracking(context)
         } else {
             _uiState.update { it.copy(locationStatus = LocationStatus.PERMISSION_DENIED) }
         }

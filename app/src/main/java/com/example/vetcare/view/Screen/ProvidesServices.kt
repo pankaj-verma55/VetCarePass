@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.vetcare.model.data.ServiceCategory
+import com.example.vetcare.data.ServiceCategory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

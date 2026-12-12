@@ -1,4 +1,4 @@
-package com.example.vetcare.model.data
+package com.example.vetcare.data
 
 data class BoardingFacilityItem(
     val id: String = "",

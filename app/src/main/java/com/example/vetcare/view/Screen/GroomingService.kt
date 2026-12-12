@@ -61,8 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.GroomingViewModel
-import com.example.vetcare.model.data.GroomingSalonItem
-import com.example.vetcare.utils.Screen
+import com.example.vetcare.data.GroomingSalonItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

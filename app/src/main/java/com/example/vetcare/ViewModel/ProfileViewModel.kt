@@ -3,9 +3,9 @@ package com.example.vetcare.ViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
-import com.example.vetcare.model.data.PartnerFieldType
-import com.example.vetcare.model.data.ServiceCategoryItem
-import com.example.vetcare.model.data.vetCareServiceCategories
+import com.example.vetcare.data.PartnerFieldType
+import com.example.vetcare.data.ServiceCategoryItem
+import com.example.vetcare.data.vetCareServiceCategories
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

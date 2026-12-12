@@ -1,10 +1,8 @@
-package com.example.vetcare.model.data
+package com.example.vetcare.data
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector

@@ -34,8 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.example.vetcare.model.data.DoctorReview
-import com.example.vetcare.model.data.FirestoreClinicItem
+import com.example.vetcare.data.DoctorReview
+import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.utils.IntentUtils.openDialer
 import com.example.vetcare.utils.IntentUtils.openGoogleMapsDirections
 
