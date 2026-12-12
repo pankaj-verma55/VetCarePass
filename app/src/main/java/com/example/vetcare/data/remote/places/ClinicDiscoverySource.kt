@@ -4,6 +4,6 @@ interface ClinicDiscoverySource {
     suspend fun searchNearbyClinics(
         latitude: Double,
         longitude: Double,
-        radiusMeters: Double = 40_000.0
+        radiusMeters: Double = 20_000.0
     ): Result<List<DiscoveredClinicDto>>
 }

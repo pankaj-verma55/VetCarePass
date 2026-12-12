@@ -195,7 +195,7 @@ class VeterinaryViewModel(
                         syncRepository.syncNearbyClinicsIfNeeded(
                             latitude = liveGeo.latitude,
                             longitude = liveGeo.longitude,
-                            radiusKm = 40.0
+                            radiusKm = 20.0
                         )
                         Log.d("ClinicSync", "GPS received: ${liveGeo.latitude}, ${liveGeo.longitude}")
                     }

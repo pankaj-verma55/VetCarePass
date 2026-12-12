@@ -93,7 +93,7 @@ class FirebaseClinicSyncRepository(
                         "placeId" to item.placeId,
                         "clinicName" to item.clinicName,
                         "doctorName" to "",
-                        "specialty" to "General Vet",
+                        "specialty" to "Veterinary Hospital",
                         "experience" to "",
                         "consultationFee" to 0,
                         "emergencyAvailable" to false,

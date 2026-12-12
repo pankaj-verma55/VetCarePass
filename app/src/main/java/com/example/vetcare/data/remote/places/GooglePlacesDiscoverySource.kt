@@ -8,6 +8,18 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+// Keywords that identify veterinary hospitals (add or remove words as needed)
+val hospitalKeywords = listOf(
+    "hospital",
+    "medical center",
+    "medical centre",
+    "polyclinic",
+    "multi-specialty",
+    "multispecialty",
+    "animal health",
+    "vet care center"
+)
+
 class GooglePlacesDiscoverySource(
     private val apiKey: String
 ) : ClinicDiscoverySource {
@@ -40,7 +52,8 @@ class GooglePlacesDiscoverySource(
 
         try {
             val body = JSONObject().apply {
-                put("includedTypes", JSONArray().put("veterinary_care"))
+                // 1. Restrict to places whose PRIMARY type is veterinary_care
+                put("includedPrimaryTypes", JSONArray().put("veterinary_care"))
                 put("maxResultCount", 20)
                 put("locationRestriction", JSONObject().apply {
                     put("circle", JSONObject().apply {
@@ -71,13 +84,24 @@ class GooglePlacesDiscoverySource(
                 val placeId = p.optString("id", "")
                 if (placeId.isBlank()) continue
 
+                val clinicName = p.optJSONObject("displayName")?.optString("text", "").orEmpty()
+
+                // 2. Keep ONLY veterinary hospitals; skip general clinics/shops
+                val isHospital = hospitalKeywords.any { keyword ->
+                    clinicName.contains(keyword, ignoreCase = true)
+                }
+                if (!isHospital) {
+                    Log.d("GooglePlaces", "Skipped non-hospital entry: $clinicName")
+                    continue
+                }
+
                 val (city, countryCode) = parseLocalityAndCountry(p.optJSONArray("addressComponents"))
                 val loc = p.optJSONObject("location")
 
                 results.add(
                     DiscoveredClinicDto(
                         placeId = placeId,
-                        clinicName = p.optJSONObject("displayName")?.optString("text", "").orEmpty(),
+                        clinicName = clinicName,
                         fullAddress = p.optString("formattedAddress", ""),
                         city = city,
                         countryCode = countryCode,
