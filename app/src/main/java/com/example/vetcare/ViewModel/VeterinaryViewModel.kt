@@ -41,7 +41,8 @@ enum class ClinicSortOption(val label: String) {
 data class ClinicWithDistance(
     val clinic: FirestoreClinicItem,
     val distanceKm: Double?, // null if user GPS or clinic coordinates unavailable
-    val formattedDistance: String
+    val formattedDistance: String,
+    val isVerified: Boolean = false
 )
 
 enum class LocationStatus {

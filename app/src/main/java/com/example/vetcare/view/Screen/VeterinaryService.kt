@@ -57,7 +57,9 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -81,6 +83,8 @@ fun VeterinaryService(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val specialties = listOf("All", "General Vet", "Vaccination", "Surgery", "Dental")
     var showSortMenu by remember { mutableStateOf(false) }
+
+    var verificationDialogClinic by remember { mutableStateOf<FirestoreClinicItem?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -520,6 +524,7 @@ fun VeterinaryService(
                             DiscoveryVetCard(
                                 item = item,
                                 onViewDetailsClick = { onViewDetailsClick(item.clinic) },
+                                onVerificationBadgeClick = { verificationDialogClinic = item.clinic },
                                 onCallClick = {
                                     if (item.clinic.phone.isNotBlank()) {
                                         IntentUtils.openDialer(context, item.clinic.phone)
@@ -541,12 +546,43 @@ fun VeterinaryService(
             }
         }
     }
+    verificationDialogClinic?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { verificationDialogClinic = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (selected.isVerified) "Verified Veterinary Hospital" else "Unverified Listing",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkBlue,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (selected.isVerified) {
+                        "This hospital's doctor credentials, address, and consultation details have been verified by the VetCare Pass team."
+                    } else {
+                        "This hospital was auto-discovered nearby and is currently awaiting verification by the VetCare Pass team. Please call ahead to confirm availability."
+                    },
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { verificationDialogClinic = null }) {
+                    Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun DiscoveryVetCard(
     item: ClinicWithDistance,
     onViewDetailsClick: () -> Unit,
+    onVerificationBadgeClick: () -> Unit,
     onCallClick: () -> Unit,
     onDirectionClick: () -> Unit
 ) {
@@ -597,6 +633,10 @@ fun DiscoveryVetCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
+                        )
+                        VerificationBadge(
+                            isVerified = clinic.isVerified,
+                            onClick = onVerificationBadgeClick
                         )
                         if (clinic.isVerified) {
                             Icon(
@@ -808,6 +848,46 @@ fun DiscoveryVetCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun VerificationBadge(
+    isVerified: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (isVerified) Color(0xFFDCFCE7) else Color(0xFFF1F5F9)
+    val borderColor = if (isVerified) Color(0xFF16A34A) else Color(0xFFCBD5E1)
+    val contentColor = if (isVerified) Color(0xFF15803D) else Color(0xFF64748B)
+
+    Surface(
+        color = bgColor,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (isVerified) {
+                Icon(
+                    imageVector = Icons.Default.Verified,
+                    contentDescription = "Verified Hospital",
+                    tint = Color(0xFF16A34A),
+                    modifier = Modifier.size(11.dp)
+                )
+            }
+            Text(
+                text = if (isVerified) "Verified" else "Not Verified",
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1
+            )
         }
     }
 }
