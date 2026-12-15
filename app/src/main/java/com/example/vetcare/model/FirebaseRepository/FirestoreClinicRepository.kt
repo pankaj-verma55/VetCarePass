@@ -42,8 +42,16 @@ class FirestoreClinicRepository(
                     trySend(Result.failure(error))
                     return@addSnapshotListener
                 }
+//                val clinics = snapshot?.documents?.mapNotNull { doc ->
+//                    doc.toObject(FirestoreClinicItem::class.java)?.copy(id = doc.id)
+//                } ?: emptyList()
                 val clinics = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(FirestoreClinicItem::class.java)?.copy(id = doc.id)
+                    doc.toObject(FirestoreClinicItem::class.java)?.copy(
+                        id = doc.id,
+                        isVerified = doc.getBoolean("isVerified") ?: false,
+                        isActive = doc.getBoolean("isActive") ?: true,
+                        isOpen = doc.getBoolean("isOpen") ?: true
+                    )
                 } ?: emptyList()
                 trySend(Result.success(clinics))
             }

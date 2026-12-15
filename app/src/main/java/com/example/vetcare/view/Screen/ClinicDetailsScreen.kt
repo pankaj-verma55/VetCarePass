@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.utils.IntentUtils
 import kotlinx.coroutines.launch
@@ -43,6 +44,39 @@ fun ClinicDetailsScreen(
     onBookAppointmentClick: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var resolvedImages by remember(clinic.id, clinic.galleryImages) {
+        mutableStateOf(clinic.galleryImages)
+    }
+
+    LaunchedEffect(clinic.id, clinic.placeId, clinic.galleryImages) {
+        if (clinic.galleryImages.isEmpty() && (clinic.placeId.isNotBlank() || clinic.hasValidCoordinates)) {
+            val googlePhotos = GooglePlacePhotoResolver.fetchLivePhotoUrls(
+                placeId = clinic.placeId,
+                latitude = clinic.latitude,
+                longitude = clinic.longitude,
+                maxPhotos = 3
+            )
+            if (googlePhotos.isNotEmpty()) {
+                resolvedImages = googlePhotos
+            }
+        } else {
+            resolvedImages = clinic.galleryImages
+        }
+    }
+//
+//    LaunchedEffect(clinic.id, clinic.placeId, clinic.galleryImages) {
+//        if (clinic.galleryImages.isEmpty() && clinic.placeId.isNotBlank()) {
+//            val googlePhotos = GooglePlacePhotoResolver.fetchLivePhotoUrls(
+//                placeId = clinic.placeId,
+//                maxPhotos = 3
+//            )
+//            if (googlePhotos.isNotEmpty()) {
+//                resolvedImages = googlePhotos
+//            }
+//        } else {
+//            resolvedImages = clinic.galleryImages
+//        }
+//    }
 
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
@@ -98,11 +132,15 @@ fun ClinicDetailsScreen(
 
                     OutlinedIconButton(
                         onClick = {
-                            val target = if (clinic.hasValidCoordinates) {
-                                "${clinic.latitude},${clinic.longitude}"
-                            } else {
-                                clinic.direction.ifBlank { clinic.address }
-                            }
+//                            val target = if (clinic.hasValidCoordinates) {
+//                                "${clinic.latitude},${clinic.longitude}"
+//                            } else {
+//                                clinic.direction.ifBlank { clinic.address }
+//                            }
+                            val target = listOf(clinic.displayClinicName, clinic.address)
+                                .filter { it.isNotBlank() }
+                                .joinToString(", ")
+                                .ifBlank { "${clinic.latitude},${clinic.longitude}" }
                             IntentUtils.openGoogleMapsDirections(context, target)
                         },
                         shape = RoundedCornerShape(10.dp),
@@ -149,7 +187,7 @@ fun ClinicDetailsScreen(
         ) {
             // 1. Horizontal Gallery Image Slider (Smart Fallback & Single-Image Handling)
             ClinicImageSlider(
-                imageUrls = clinic.galleryImages,
+                imageUrls = resolvedImages,
                 fallbackImageRes = clinic.fallbackImageRes,
                 contentDescription = clinic.displayClinicName
             )
@@ -490,10 +528,10 @@ fun ClinicImageSlider(
                 AsyncImage(
                     model = fallbackImageRes,
                     contentDescription = contentDescription,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.FillBounds,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(185.dp)
+                        .height(230.dp)
                 )
             }
             imageUrls.size == 1 -> {
@@ -502,10 +540,10 @@ fun ClinicImageSlider(
                     contentDescription = contentDescription,
                     placeholder = painterResource(id = fallbackImageRes),
                     error = painterResource(id = fallbackImageRes),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.FillBounds,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(185.dp)
+                        .height(230.dp)
                 )
             }
             else -> {
@@ -521,10 +559,10 @@ fun ClinicImageSlider(
                                 contentDescription = "$contentDescription photo ${idx + 1}",
                                 placeholder = painterResource(id = fallbackImageRes),
                                 error = painterResource(id = fallbackImageRes),
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.FillBounds,
                                 modifier = Modifier
                                     .fillParentMaxWidth()
-                                    .height(185.dp)
+                                    .height(230.dp)
                             )
                         }
                     }

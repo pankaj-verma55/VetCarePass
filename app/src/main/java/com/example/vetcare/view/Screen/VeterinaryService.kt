@@ -69,6 +69,8 @@ import androidx.compose.ui.res.painterResource
 import com.example.vetcare.ViewModel.*
 import com.example.vetcare.utils.IntentUtils
 import com.example.vetcare.utils.LocationHelper
+import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
+import com.example.vetcare.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -532,11 +534,15 @@ fun VeterinaryService(
                                     }
                                 },
                                 onDirectionClick = {
-                                    val target = if (item.clinic.hasValidCoordinates) {
-                                        "${item.clinic.latitude},${item.clinic.longitude}"
-                                    } else {
-                                        item.clinic.direction.ifBlank { item.clinic.address }
-                                    }
+//                                    val target = if (item.clinic.hasValidCoordinates) {
+//                                        "${item.clinic.latitude},${item.clinic.longitude}"
+//                                    } else {
+//                                        item.clinic.direction.ifBlank { item.clinic.address }
+//                                    }
+                                    val target = listOf(item.clinic.displayClinicName, item.clinic.address)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(", ")
+                                        .ifBlank { "${item.clinic.latitude},${item.clinic.longitude}" }
                                     IntentUtils.openGoogleMapsDirections(context, target)
                                 }
                             )
@@ -587,6 +593,26 @@ fun DiscoveryVetCard(
     onDirectionClick: () -> Unit
 ) {
     val clinic = item.clinic
+    var cardImageUrl by remember(clinic.id, clinic.clinicImageUrl) {
+        mutableStateOf(clinic.clinicImageUrl)
+    }
+
+    LaunchedEffect(clinic.id, clinic.placeId, clinic.clinicImageUrl) {
+        if (clinic.clinicImageUrl.isBlank() && (clinic.placeId.isNotBlank() || clinic.hasValidCoordinates)) {
+            val liveUrl = GooglePlacePhotoResolver.fetchLivePhotoUrls(
+                placeId = clinic.placeId,
+                latitude = clinic.latitude,
+                longitude = clinic.longitude,
+                maxPhotos = 1,
+                maxWidthPx = 400
+            ).firstOrNull()
+            if (!liveUrl.isNullOrBlank()) {
+                cardImageUrl = liveUrl
+            }
+        } else {
+            cardImageUrl = clinic.clinicImageUrl
+        }
+    }
 
     Surface(
         onClick = onViewDetailsClick,
@@ -605,10 +631,10 @@ fun DiscoveryVetCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 AsyncImage(
-                    model = clinic.primaryImageUrl.ifBlank { clinic.fallbackImageRes },
+                    model = cardImageUrl.ifBlank { clinic.fallbackImageRes },
                     contentDescription = clinic.displayClinicName,
                     placeholder = painterResource(id = clinic.fallbackImageRes),
-                    error = painterResource(id = clinic.fallbackImageRes),
+                    error = painterResource(id = R.drawable.ic_launcher_foreground),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(64.dp)
@@ -733,7 +759,7 @@ fun DiscoveryVetCard(
                 // Consultation Fee Pill
                 Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE0F2F1)) {
                     Text(
-                        text = "Fee: ${clinic.formattedFee}",
+                        text = clinic.formattedFee,
                         color = Color(0xFF0F766E),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,

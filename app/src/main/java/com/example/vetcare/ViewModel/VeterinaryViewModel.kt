@@ -42,7 +42,8 @@ data class ClinicWithDistance(
     val clinic: FirestoreClinicItem,
     val distanceKm: Double?, // null if user GPS or clinic coordinates unavailable
     val formattedDistance: String,
-    val isVerified: Boolean = false
+    val isVerified: Boolean = false,
+    val isOpen: Boolean = false
 )
 
 enum class LocationStatus {
@@ -396,7 +397,9 @@ class VeterinaryViewModel(
             ClinicWithDistance(
                 clinic = clinic,
                 distanceKm = distKm,
-                formattedDistance = DistanceUtils.formatDistanceKm(distKm, clinic.distance)
+                formattedDistance = DistanceUtils.formatDistanceKm(distKm, clinic.distance),
+                isVerified = clinic.isVerified,
+                isOpen = clinic.isOpen
             )
         }
 

@@ -3,6 +3,7 @@ package com.example.vetcare.data
 import androidx.compose.ui.graphics.Color
 import com.example.vetcare.R
 import com.google.firebase.firestore.Exclude
+import com.google.firebase.firestore.PropertyName
 
 data class ClinicDoctor(
     val doctorId: String = "",
@@ -51,7 +52,8 @@ data class FirestoreClinicItem(
     val imageUrl: String = "",
     val clinicImageUrl: String = "",
     val doctorImageUrl: String = "",
-    val isOpen: Boolean = true,
+    @get:PropertyName("isOpen")
+    val isOpen: Boolean = false,
     val experience: String = "",
     val consultationFee: Int = 0,
     val emergencyAvailable: Boolean = false,
@@ -64,8 +66,12 @@ data class FirestoreClinicItem(
     val servicesProvided: List<String> = emptyList(),
     val facilitiesAvailable: List<String> = emptyList(),
     val appointmentAvailable: Boolean = true,
+    @get:PropertyName("isVerified")
+//    @set:PropertyName("isVerified")
     val isVerified: Boolean = false,
-    val isActive: Boolean = true,
+    @get:PropertyName("isActive")
+//    @set:PropertyName("isActive")
+    val isActive: Boolean = false,
     val dataSource: String = "admin",
     val doctors: List<ClinicDoctor> = emptyList()
 ) {
@@ -123,7 +129,7 @@ data class FirestoreClinicItem(
 
     @get:Exclude
     val formattedFee: String
-        get() = if (consultationFee <= 0) "Free" else "₹$consultationFee"
+        get() = if (consultationFee <= 0) "Free" else "Fee: ₹$consultationFee"
 
     @get:Exclude
     val hasValidCoordinates: Boolean
