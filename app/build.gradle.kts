@@ -13,6 +13,15 @@ val localProperties = Properties().apply {
 }
 val mapsApiKey: String = localProperties.getProperty("MAPS_API_KEY") ?: ""
 
+fun readReleaseVersionName(file: File): String? {
+    if (!file.exists()) return null
+    return file.useLines { lines ->
+        lines.firstOrNull { it.trim().startsWith("Version:", ignoreCase = true) }
+            ?.substringAfter(":")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+    }
+}
 android {
     namespace = "com.example.vetcare"
     compileSdk {
@@ -32,6 +41,23 @@ android {
 
         // Generates BuildConfig.MAPS_API_KEY
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
+
+        val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = buildNum
+        versionName = readReleaseVersionName(rootProject.file("release-notes.txt")) ?: "1.0.$buildNum"
+
+//        // Reads "Version: X.Y.Z" from release-notes.txt if present
+//        val notesFile = rootProject.file("release-notes.txt")
+//        val parsedVersionName = if (notesFile.exists()) {
+//            notesFile.readLines()
+//                .firstOrNull { it.trim().startsWith("Version:", ignoreCase = true) }
+//                ?.substringAfter(":")?.trim()
+//                ?.takeIf { it.isNotBlank() }
+//        } else null
+//
+//        val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+//        versionCode = buildNum
+//        versionName = parsedVersionName ?: "1.0.$buildNum"
     }
 
     buildTypes {

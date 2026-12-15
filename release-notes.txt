@@ -1,0 +1,5 @@
+Version: 1.0.2
+What's New:
+- Added live Google Maps reviews and total review count on Clinic Details
+- Added real-time open/closed status and weekly open days count
+- Replaced Book Appointment with direct WhatsApp chat button
