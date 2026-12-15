@@ -1,5 +1,7 @@
 package com.example.vetcare.view.Screen
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,12 +32,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.vetcare.data.DoctorReview
 import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
+import com.example.vetcare.data.remote.places.GooglePlaceReviewResolver
+import com.example.vetcare.data.remote.places.PlaceReviewSummary
+import com.example.vetcare.ui.theme.AppDivider
+import com.example.vetcare.ui.theme.AppIconBoxBg
+import com.example.vetcare.ui.theme.AppNavy
+import com.example.vetcare.ui.theme.AppSubGray
 import com.example.vetcare.ui.theme.DarkBlue
+import com.example.vetcare.ui.theme.green
+import com.example.vetcare.ui.theme.red
 import com.example.vetcare.utils.IntentUtils
+import com.example.vetcare.utils.calculateTotalOpenDays
+import com.example.vetcare.utils.openWhatsAppChat
 import kotlinx.coroutines.launch
+import okio.utf8Size
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ClinicDetailsScreen(
@@ -48,6 +64,57 @@ fun ClinicDetailsScreen(
         mutableStateOf(clinic.galleryImages)
     }
     var verificationDialogClinic by remember { mutableStateOf<FirestoreClinicItem?>(null) }
+
+    // 1. Single source of truth for both live timings and reviews
+    var liveDetails by remember(clinic.id, clinic.placeId) {
+        mutableStateOf(
+            PlaceReviewSummary(
+                averageRating = clinic.rating,
+                totalReviewCount = clinic.reviewCount
+            )
+        )
+    }
+
+    // 2. Single API fetch updating both timings and reviews together
+    LaunchedEffect(clinic.id, clinic.placeId) {
+        if (clinic.placeId.isNotBlank()) {
+            val fetched = GooglePlaceReviewResolver.fetchLiveDetails(
+                placeId = clinic.placeId,
+                maxReviews = 3
+            )
+            // Keep Firestore fallback rating/reviewCount if Google returns empty/0
+            liveDetails = fetched.copy(
+                averageRating = fetched.averageRating.ifBlank { clinic.rating },
+                totalReviewCount = if (fetched.totalReviewCount > 0) fetched.totalReviewCount else clinic.reviewCount
+            )
+        }
+    }
+
+    // 3. Derived UI values (recalculated automatically when liveDetails updates)
+    val totalOpenDays = remember(liveDetails.weekdaySchedule, clinic.openDays) {
+        calculateTotalOpenDays(liveDetails.weekdaySchedule, clinic.openDays)
+    }
+    val isClinicOpen = liveDetails.isOpenNow ?: clinic.isOpen
+
+    val statusLine = remember(
+        liveDetails.businessStatus,
+        isClinicOpen,
+        liveDetails.nextCloseText,
+        liveDetails.nextOpenText,
+        totalOpenDays
+    ) {
+        when (liveDetails.businessStatus) {
+            "CLOSED_PERMANENTLY" -> "Permanently Closed"
+            "CLOSED_TEMPORARILY" -> "Temporarily Closed"
+            else -> buildString {
+                append(if (isClinicOpen) "Currently Open" else "Currently Closed")
+                val nextTime =
+                    if (isClinicOpen) liveDetails.nextCloseText else liveDetails.nextOpenText
+                if (nextTime.isNotBlank()) append(" • $nextTime")
+                if (totalOpenDays > 0) append(" • Open $totalOpenDays days/week")
+            }
+        }
+    }
 
     LaunchedEffect(clinic.id, clinic.placeId, clinic.galleryImages) {
         if (clinic.galleryImages.isEmpty() && (clinic.placeId.isNotBlank() || clinic.hasValidCoordinates)) {
@@ -115,6 +182,14 @@ fun ClinicDetailsScreen(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val hasPhone = clinic.phone.isNotBlank()
+                val defaultMessage = buildString {
+                    append("Hii")
+                    if (clinic.displayDoctorName.isNotBlank()) {
+                        append(" ${clinic.displayDoctorName}")
+                    }
+                    append(", I found ${clinic.displayClinicName} on VetCare Pass and would like to inquire about an appointment.")
+                }
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -127,7 +202,11 @@ fun ClinicDetailsScreen(
                             border = BorderStroke(1.dp, Color(0xFF0F766E)),
                             modifier = Modifier.size(44.dp)
                         ) {
-                            Icon(Icons.Default.Call, contentDescription = "Call", tint = Color(0xFF0F766E))
+                            Icon(
+                                Icons.Default.Call,
+                                contentDescription = "Call",
+                                tint = Color(0xFF0F766E)
+                            )
                         }
                     }
 
@@ -148,27 +227,40 @@ fun ClinicDetailsScreen(
                         border = BorderStroke(1.dp, DarkBlue),
                         modifier = Modifier.size(44.dp)
                     ) {
-                        Icon(Icons.Default.Directions, contentDescription = "Directions", tint = DarkBlue)
+                        Icon(
+                            Icons.Default.Directions,
+                            contentDescription = "Directions",
+                            tint = DarkBlue
+                        )
                     }
 
                     Button(
-                        onClick = { onBookAppointmentClick(clinic.id.ifBlank { clinic.placeId }) },
-                        enabled = clinic.appointmentAvailable,
+                        onClick = {
+                            openWhatsAppChat(
+                                context = context,
+                                phoneNumber = clinic.phone,
+                                message = defaultMessage
+                            )
+                        },
+                        enabled = hasPhone,
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = DarkBlue),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF25D366), // Official WhatsApp Green
+                            disabledContainerColor = Color(0xFFCBD5E1)
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp)
                     ) {
                         Icon(
-                            Icons.Default.CalendarMonth,
-                            contentDescription = null,
+                            imageVector = Icons.AutoMirrored.Filled.Chat, // Or Icons.Default.Chat / your custom R.drawable.ic_whatsapp
+                            contentDescription = "WhatsApp Doctor",
                             tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (clinic.appointmentAvailable) "Book Appointment" else "Walk-In Only",
+                            text = if (hasPhone) "Chat on WhatsApp" else "No WhatsApp Number",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -216,10 +308,10 @@ fun ClinicDetailsScreen(
                             modifier = Modifier.weight(1f, fill = false)
                         )
 //                        if (clinic.isVerified) {
-                            VerificationBadge(
-                                isVerified = clinic.isVerified,
-                                onClick = { verificationDialogClinic = clinic }
-                            )
+                        VerificationBadge(
+                            isVerified = clinic.isVerified,
+                            onClick = { verificationDialogClinic = clinic }
+                        )
 //                            Surface(shape = CircleShape, color = Color(0xFFE0F2F1)) {
 //                                Row(
 //                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -274,7 +366,12 @@ fun ClinicDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(12.dp)
+                                )
                                 Text(
                                     text = if (clinic.reviewCount > 0) {
                                         "${clinic.rating} (${clinic.reviewCount} Reviews)"
@@ -302,7 +399,7 @@ fun ClinicDetailsScreen(
 
                         Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE0F2F1)) {
                             Text(
-                                text = "Fee: ${clinic.formattedFee}",
+                                text = clinic.formattedFee,
                                 color = Color(0xFF0F766E),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -323,7 +420,12 @@ fun ClinicDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Default.LocalHospital, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(15.dp))
+                                Icon(
+                                    Icons.Default.LocalHospital,
+                                    contentDescription = null,
+                                    tint = Color(0xFFDC2626),
+                                    modifier = Modifier.size(15.dp)
+                                )
                                 Text(
                                     text = "24x7 Emergency Veterinary Services Available",
                                     fontSize = 11.sp,
@@ -358,7 +460,12 @@ fun ClinicDetailsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFF0F766E),
+                            modifier = Modifier.size(16.dp)
+                        )
                         Column {
                             Text(
                                 text = "${clinic.openDays} • ${clinic.effectiveOpenHours}",
@@ -366,12 +473,51 @@ fun ClinicDetailsScreen(
                                 color = Color(0xFF1E293B),
                                 fontWeight = FontWeight.Medium
                             )
+//                            Text(
+//                                text = { if (clinic.isOpen) "Currently Open" else "Currently Closed" },"${clinic.openDays.utf8Size()}",
+//                                fontSize = 11.sp,
+//                                fontWeight = FontWeight.SemiBold,
+//                                color = if (clinic.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C)
+//                            )
+//                            Row {
+//                                Text(
+//                                    text = statusLine,
+//                                    fontSize = 11.sp,
+//                                    fontWeight = FontWeight.SemiBold,
+//                                    color = if (isClinicOpen) green else red
+////                                    color = if (liveDetails.isOpenNow == true) red else green
+//                                )
+//
+//                            }
+                            //                                ........
+                            val isPermanentlyOrTempClosed =
+                                liveDetails.businessStatus == "CLOSED_PERMANENTLY" ||
+                                        liveDetails.businessStatus == "CLOSED_TEMPORARILY"
+
                             Text(
-                                text = if (clinic.isOpen) "Currently Open" else "Currently Closed",
+                                text = statusLine,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (clinic.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C)
+                                color = if (!isPermanentlyOrTempClosed && isClinicOpen) green else red
                             )
+
+                            if (liveDetails.weekdaySchedule.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    liveDetails.weekdaySchedule.forEach { dayLine ->
+                                        Text(
+                                            text = dayLine,
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF475569)
+                                        )
+                                    }
+                                }
+                            }
+//                                Text(
+//                                    text = "totalOpenDays.toString()",
+//                                    fontSize = 11.sp,
+//                                    color = red
+//                                )
                         }
                     }
 
@@ -380,7 +526,12 @@ fun ClinicDetailsScreen(
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = DarkBlue, modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = DarkBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
                                 text = clinic.address,
                                 fontSize = 12.sp,
@@ -395,7 +546,12 @@ fun ClinicDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Default.Phone,
+                                contentDescription = null,
+                                tint = Color(0xFF0F766E),
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
                                 text = clinic.phone,
                                 fontSize = 12.sp,
@@ -419,13 +575,77 @@ fun ClinicDetailsScreen(
 
             // 6. Optional Specialties, Services & Facilities Chips (Hidden when empty)
             if (clinic.specialties.isNotEmpty()) {
-                DetailChipsCard(title = "Available Veterinary Specialties", items = clinic.specialties)
+                DetailChipsCard(
+                    title = "Available Veterinary Specialties",
+                    items = clinic.specialties
+                )
             }
             if (clinic.servicesProvided.isNotEmpty()) {
                 DetailChipsCard(title = "Services Provided", items = clinic.servicesProvided)
             }
             if (clinic.facilitiesAvailable.isNotEmpty()) {
                 DetailChipsCard(title = "Facilities Available", items = clinic.facilitiesAvailable)
+            }
+            // 8. Google Reviews Section (Total Count + Top 3 Reviews)
+            if (liveDetails.totalReviewCount > 0 || liveDetails.topReviews.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Header showing Total Reviews Listed on Google Maps
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Patient Reviews (${liveDetails.totalReviewCount} total)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkBlue
+                            )
+                            if (liveDetails.averageRating.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFF59E0B)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = 7.dp,
+                                            vertical = 3.dp
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = liveDetails.averageRating,
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Render Top 3 Reviews using your existing DoctorReviewCard
+                        liveDetails.topReviews.forEach { review ->
+                            DoctorReviewCard(review = review)
+                        }
+                    }
+                }
             }
 
             // 7. Optional Additional Doctors Team (Hidden when empty)
@@ -486,13 +706,19 @@ fun ClinicDetailsScreen(
                                             color = Color(0xFF475569)
                                         )
                                     }
-                                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE0F2F1)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFFE0F2F1)
+                                    ) {
                                         Text(
                                             text = doc.formattedFee,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF0F766E),
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(
+                                                horizontal = 7.dp,
+                                                vertical = 3.dp
+                                            )
                                         )
                                     }
                                 }
@@ -569,6 +795,7 @@ fun ClinicImageSlider(
                         .height(230.dp)
                 )
             }
+
             imageUrls.size == 1 -> {
                 AsyncImage(
                     model = imageUrls.first(),
@@ -581,6 +808,7 @@ fun ClinicImageSlider(
                         .height(230.dp)
                 )
             }
+
             else -> {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     LazyRow(
@@ -654,6 +882,86 @@ fun ClinicImageSlider(
 }
 
 @Composable
+private fun DoctorReviewCard(review: DoctorReview) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFFFAFAFC),
+        border = BorderStroke(1.dp, AppDivider)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(AppIconBoxBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = review.reviewerName.first().toString(),
+                            color = AppNavy,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = review.reviewerName,
+                            color = AppNavy,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "${review.petType} • ${review.date}",
+                            color = AppSubGray,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                // Rating Badge
+                Row(
+                    modifier = Modifier
+                        .background(Color.White, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFF6C23E),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = review.rating,
+                        color = Color(0xFFF6C23E),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = review.comment,
+                color = AppSubGray,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+        }
+    }
+}
+
+@Composable
 private fun DetailTextCard(title: String, body: String) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -680,6 +988,7 @@ private fun DetailTextCard(title: String, body: String) {
         }
     }
 }
+
 @Composable
 private fun DetailChipsCard(title: String, items: List<String>) {
     Surface(

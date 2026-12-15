@@ -18,9 +18,12 @@ fun calculateTotalOpenDays(
     return when {
         clean.contains("7 days", ignoreCase = true) ||
                 clean.equals("Daily", ignoreCase = true) ||
-                clean.equals("Mon - Sun", ignoreCase = true) -> 7
-        clean.equals("Mon - Sat", ignoreCase = true) -> 6
-        clean.equals("Mon - Fri", ignoreCase = true) -> 5
+                clean.equals("Mon - Sun", ignoreCase = true) ||
+                clean.equals("Monday - Sunday", ignoreCase = true) -> 7
+        clean.equals("Mon - Sat", ignoreCase = true) ||
+                clean.equals("Monday - Saturday", ignoreCase = true) -> 6
+        clean.equals("Mon - Fri", ignoreCase = true) ||
+                clean.equals("Monday - Friday", ignoreCase = true) -> 5
         clean.contains(",") -> clean.split(",").count { it.trim().isNotEmpty() }
         else -> 0
     }
