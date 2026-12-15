@@ -47,6 +47,7 @@ fun ClinicDetailsScreen(
     var resolvedImages by remember(clinic.id, clinic.galleryImages) {
         mutableStateOf(clinic.galleryImages)
     }
+    var verificationDialogClinic by remember { mutableStateOf<FirestoreClinicItem?>(null) }
 
     LaunchedEffect(clinic.id, clinic.placeId, clinic.galleryImages) {
         if (clinic.galleryImages.isEmpty() && (clinic.placeId.isNotBlank() || clinic.hasValidCoordinates)) {
@@ -214,28 +215,32 @@ fun ClinicDetailsScreen(
                             color = DarkBlue,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (clinic.isVerified) {
-                            Surface(shape = CircleShape, color = Color(0xFFE0F2F1)) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Verified,
-                                        contentDescription = null,
-                                        tint = Color(0xFF0F766E),
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Text(
-                                        text = "Verified",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF0F766E)
-                                    )
-                                }
-                            }
-                        }
+//                        if (clinic.isVerified) {
+                            VerificationBadge(
+                                isVerified = clinic.isVerified,
+                                onClick = { verificationDialogClinic = clinic }
+                            )
+//                            Surface(shape = CircleShape, color = Color(0xFFE0F2F1)) {
+//                                Row(
+//                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+//                                    verticalAlignment = Alignment.CenterVertically,
+//                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+//                                ) {
+//                                    Icon(
+//                                        Icons.Default.Verified,
+//                                        contentDescription = null,
+//                                        tint = Color(0xFF0F766E),
+//                                        modifier = Modifier.size(12.dp)
+//                                    )
+//                                    Text(
+//                                        text = "Verified",
+//                                        fontSize = 10.sp,
+//                                        fontWeight = FontWeight.Bold,
+//                                        color = Color(0xFF0F766E)
+//                                    )
+//                                }
+//                            }
+//                        }
                     }
 
                     if (clinic.displayDoctorName.isNotBlank()) {
@@ -498,6 +503,36 @@ fun ClinicDetailsScreen(
             }
         }
     }
+    verificationDialogClinic?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { verificationDialogClinic = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (selected.isVerified) "Verified Veterinary Hospital" else "Unverified Listing",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkBlue,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (selected.isVerified) {
+                        "This hospital's doctor credentials, address, and consultation details have been verified by the VetCare Pass team."
+                    } else {
+                        "This hospital was auto-discovered nearby and is currently awaiting verification by the VetCare Pass team. Please call ahead to confirm availability."
+                    },
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { verificationDialogClinic = null }) {
+                    Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
 }
 
 /**
@@ -601,7 +636,11 @@ fun ClinicImageSlider(
                                     .height(6.dp)
                                     .width(if (isSelected) 16.dp else 6.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.5f))
+                                    .background(
+                                        if (isSelected) Color.White else Color.White.copy(
+                                            alpha = 0.5f
+                                        )
+                                    )
                                     .clickable {
                                         scope.launch { listState.animateScrollToItem(idx) }
                                     }
