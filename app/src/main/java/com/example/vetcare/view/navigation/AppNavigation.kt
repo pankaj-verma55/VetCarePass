@@ -1,7 +1,9 @@
 package com.example.vetcare.view.navigation
 
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,22 +35,25 @@ import com.example.vetcare.ViewModel.PharmacyViewModel
 import com.example.vetcare.ViewModel.ProfileViewModel
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
-import com.example.vetcare.view.Screen.GroomingDetailsScreen
 import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 import com.example.vetcare.view.Screen.ServicesCardScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vetcare.ViewModel.ClinicWithDistance
 import com.example.vetcare.ViewModel.VeterinaryViewModel
+import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.view.Screen.ClinicDetailsScreen
+import com.example.vetcare.view.Screen.GroomingDetailsScreen1
 
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun AppNavigation(
     homeViewModel: HomeViewModel = viewModel(),
@@ -211,13 +216,20 @@ fun AppNavigation(
             )
         }
 
+        // [MODIFIED] Pass userLatitude, userLongitude & locationLabel so Google Places fetches nearby grooming salons
         composable(route = Screen.GroomingService.route) {
             val context = LocalContext.current
             GroomingService(
                 viewModel = groomingViewModel,
+                locationLabel = uiState.userLocation?.city?.ifBlank { "Current Location" } ?: "", // [ADDED]
+                userLatitude = uiState.userLocation?.latitude ?: 0.0, // [ADDED]
+                userLongitude = uiState.userLocation?.longitude ?: 0.0, // [ADDED]
                 onBackClick = { navController.popBackStack() },
                 onBookGroomingClick = { salon, _, _, _ ->
-                    navController.navigate(Screen.GroomingDetail.createRoute(salon.id))
+                    val targetId = salon.id.ifBlank { salon.placeId }
+                    if (targetId.isNotBlank()) {
+                        navController.navigate(Screen.GroomingDetail.createRoute(targetId))
+                    }
                 },
                 onCallClick = { phone ->
                     if (phone.isNotBlank()) {
@@ -228,20 +240,52 @@ fun AppNavigation(
             )
         }
 
+//        composable(route = Screen.GroomingService.route) {
+//            val context = LocalContext.current
+//            GroomingService(
+//                viewModel = groomingViewModel,
+//                onBackClick = { navController.popBackStack() },
+//                onBookGroomingClick = { salon, _, _, _ ->
+//                    val targetId = salon.id.ifBlank { salon.placeId }
+//                    if (targetId.isNotBlank()) {
+//                        navController.navigate(Screen.GroomingDetail.createRoute(targetId))
+//                    }
+//                },
+//                onCallClick = { phone ->
+//                    if (phone.isNotBlank()) {
+//                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+//                        context.startActivity(intent)
+//                    }
+//                }
+//            )
+//        }
+
         composable(
             route = Screen.GroomingDetail.route,
             arguments = listOf(navArgument("salonId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val salonId = backStackEntry.arguments?.getString("salonId") ?: ""
-
-            GroomingDetailsScreen(
-                salonId = salonId,
-                viewModel = groomingViewModel,
-                onBackClick = { navController.popBackStack() },
-                onBookSessionClick = { salon, pkg, mode, petSize, slot, totalPrice ->
-                    // Navigate to booking confirmation / payment screen
+            val salonId = backStackEntry.arguments?.getString("salonId").orEmpty()
+            val groomingState by groomingViewModel.uiState.collectAsStateWithLifecycle()
+            val salon = remember(groomingState.allSalons, salonId) {
+                groomingState.allSalons.firstOrNull {
+                    it.id == salonId || it.placeId == salonId
                 }
-            )
+            }
+
+            if (salon != null) {
+                GroomingDetailsScreen1(
+                    salon = salon,
+                    formattedDistance = salon.distance,
+                    onBackClick = { navController.popBackStack() }
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = DarkBlue)
+                }
+            }
         }
 
         composable(route = Screen.VetService.route) {

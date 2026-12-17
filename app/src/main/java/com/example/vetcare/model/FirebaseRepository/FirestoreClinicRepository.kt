@@ -1,5 +1,6 @@
 package com.example.vetcare.model.FirebaseRepository
 
+import android.util.Log
 import com.example.vetcare.data.BoardingFacilityItem
 import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.GroomingSalonItem
@@ -8,6 +9,7 @@ import com.example.vetcare.data.PetFoodItem
 import com.example.vetcare.data.PharmacyItem
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -116,6 +118,107 @@ class FirestoreClinicRepository(
                 trySend(Result.success(salons))
             }
         awaitClose { listener.remove() }
+    }
+
+    suspend fun saveDiscoveredGroomingSalons(salons: List<GroomingSalonItem>) {
+        if (salons.isEmpty()) {
+            Log.w("GooglePlaces", "Step 3 - Aborted: salons list is empty")
+            return
+        }
+
+        val groomingCollection = db.collection("grooming_salons")
+        val pendingCollection = db.collection("pending_partners")
+
+        try {
+            // 1. Check both collections to avoid duplicates & ID collisions
+            val existingGrooming = groomingCollection.get().await()
+            val existingPending = pendingCollection.get().await()
+
+            val existingPlaceIds = existingGrooming.documents
+                .mapNotNull { it.getString("placeId")?.takeIf(String::isNotBlank) }
+                .toSet()
+
+            val maxGroomingId = existingGrooming.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            val maxPendingId = existingPending.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            var nextId = maxOf(maxGroomingId, maxPendingId)
+
+            val batch = db.batch()
+            var addedCount = 0
+
+            salons.forEach { salon ->
+                val placeId = salon.placeId.ifBlank { salon.id }
+                if (placeId.isBlank()) return@forEach
+
+                // Skip if this Google Place is already saved (prevents duplicate 13, 14, ... on re-sync)
+                if (placeId in existingPlaceIds) {
+                    return@forEach
+                }
+
+                // 2. Assign the next sequential numeric ID: "1", "2", "3", "4", "5"...
+                nextId += 1
+                val numericId = nextId.toString()
+
+                val salonDocRef = groomingCollection.document(numericId)
+                val salonData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId, // Keep Google placeId inside the document for photos/reviews
+                    "salonName" to salon.displaySalonName,
+                    "name" to salon.displaySalonName,
+                    "category" to salon.category,
+                    "servicesSummary" to salon.displayServices,
+                    "address" to salon.displayAddress,
+                    "location" to salon.displayAddress,
+                    "city" to salon.city,
+                    "phone" to salon.phone,
+                    "rating" to salon.rating,
+                    "reviewCount" to salon.reviewCount,
+                    "latitude" to salon.latitude,
+                    "longitude" to salon.longitude,
+                    "openHours" to salon.effectiveOpenHours,
+                    "isOpen" to salon.isOpen,
+                    "isVerified" to false,
+                    "isActive" to true,
+                    "dataSource" to "google_places"
+                )
+                batch.set(salonDocRef, salonData, SetOptions.merge())
+
+                val pendingDocRef = pendingCollection.document(numericId)
+                val pendingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "partnerType" to "grooming",
+                    "businessName" to salon.displaySalonName,
+                    "salonName" to salon.displaySalonName,
+                    "name" to salon.displaySalonName,
+                    "category" to salon.category,
+                    "servicesSummary" to salon.displayServices,
+                    "address" to salon.displayAddress,
+                    "city" to salon.city,
+                    "phone" to salon.phone,
+                    "rating" to salon.rating,
+                    "reviewCount" to salon.reviewCount,
+                    "latitude" to salon.latitude,
+                    "longitude" to salon.longitude,
+                    "openHours" to salon.effectiveOpenHours,
+                    "status" to "pending",
+                    "isVerified" to false,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(pendingDocRef, pendingData, SetOptions.merge())
+                addedCount++
+            }
+
+            if (addedCount == 0) {
+                Log.d("GooglePlaces", "Step 3 - All ${salons.size} salons already exist in Firestore")
+                return
+            }
+
+            batch.commit().await()
+            Log.d("GooglePlaces", "Step 3 - SUCCESS: Saved $addedCount new salons with numeric IDs")
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Step 3 - FAILED: ${e.message}", e)
+        }
     }
 
     fun getNotifications(): Flow<Result<List<NotificationItem>>> = callbackFlow {

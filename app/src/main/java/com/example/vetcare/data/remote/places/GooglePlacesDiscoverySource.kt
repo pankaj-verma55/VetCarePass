@@ -20,9 +20,36 @@ val hospitalKeywords = listOf(
     "vet care center"
 )
 
+// Must match BOTH a pet subject word AND a grooming service word, while avoiding human salons
+private val petSubjectKeywords = listOf(
+    "pet", "pets", "dog", "dogs", "cat", "cats",
+    "puppy", "puppies", "kitten", "paw", "paws",
+    "fur", "furry", "tail", "tails", "canine", "feline",
+    "woof", "bark", "meow", "vet"
+)
+
+private val groomingServiceKeywords = listOf(
+    "groom", "grooming", "spa", "salon", "saloon",
+    "parlour", "parlor", "bath", "wash", "styling",
+    "trim", "clip", "studio", "kennel", "care"
+)
+
+private val humanSalonBlocklist = listOf(
+    "gents", "ladies", "bridal", "makeup", "makeover",
+    "unisex", "men's", "mens", "women's", "womens",
+    "barber", "tattoo", "facial", "beauty parlour", "beauty parlor"
+)
+
+fun isPetGroomingShop(placeName: String): Boolean {
+    val hasPetWord = petSubjectKeywords.any { placeName.contains(it, ignoreCase = true) }
+    val hasGroomingWord = groomingServiceKeywords.any { placeName.contains(it, ignoreCase = true) }
+    val isHumanSalon = humanSalonBlocklist.any { placeName.contains(it, ignoreCase = true) }
+    return hasPetWord && hasGroomingWord && !isHumanSalon
+}
+
 class GooglePlacesDiscoverySource(
     private val apiKey: String
-) : ClinicDiscoverySource {
+) : DiscoverySource {
 
     override suspend fun searchNearbyClinics(
         latitude: Double,
@@ -126,6 +153,102 @@ class GooglePlacesDiscoverySource(
         }
     }
 
+    override suspend fun searchNearbyGrooming(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double
+    ): Result<List<DiscoveredGroomingPlaces>> = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) {
+            Log.e("GooglePlaces", "MAPS_API_KEY is blank! Check local.properties and rebuild.")
+            return@withContext Result.success(emptyList())
+        }
+
+        val url = URL("https://places.googleapis.com/v1/places:searchText")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("X-Goog-Api-Key", apiKey)
+            setRequestProperty(
+                "X-Goog-FieldMask",
+                "places.id,places.displayName,places.formattedAddress," +
+                        "places.addressComponents,places.location,places.internationalPhoneNumber," +
+                        "places.rating,places.userRatingCount,places.regularOpeningHours"
+            )
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 10_000
+        }
+
+        try {
+            val body = JSONObject().apply {
+                put("textQuery", "pet grooming salon")
+                put("maxResultCount", 20)
+                put("locationBias", JSONObject().apply {
+                    put("circle", JSONObject().apply {
+                        put("center", JSONObject().apply {
+                            put("latitude", latitude)
+                            put("longitude", longitude)
+                        })
+                        put("radius", radiusMeters)
+                    })
+                })
+            }
+
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+
+            val responseCode = conn.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                Log.e("GooglePlaces", "Grooming HTTP $responseCode: $errorBody")
+                return@withContext Result.failure(Exception("Places API ($responseCode): $errorBody"))
+            }
+
+            val root = JSONObject(conn.inputStream.bufferedReader().readText())
+            val places = root.optJSONArray("places") ?: JSONArray()
+            val results = mutableListOf<DiscoveredGroomingPlaces>()
+
+            for (i in 0 until places.length()) {
+                val p = places.optJSONObject(i) ?: continue
+                val placeId = p.optString("id", "")
+                if (placeId.isBlank()) continue
+
+                val salonName = p.optJSONObject("displayName")?.optString("text", "").orEmpty()
+                if (!isPetGroomingShop(salonName)) {
+                    Log.d("GooglePlaces", "Skipped non-pet-grooming entry: $salonName")
+                    continue
+                }
+
+                val (city, countryCode) = parseLocalityAndCountry(p.optJSONArray("addressComponents"))
+                val loc = p.optJSONObject("location")
+
+                results.add(
+                    DiscoveredGroomingPlaces(
+                        placeId = placeId,
+                        salonName = salonName,
+                        fullAddress = p.optString("formattedAddress", ""),
+                        city = city,
+                        countryCode = countryCode,
+                        latitude = loc?.optDouble("latitude") ?: 0.0,
+                        longitude = loc?.optDouble("longitude") ?: 0.0,
+                        phone = p.optString("internationalPhoneNumber", ""),
+                        rating = p.optDouble("rating", 4.5).toString(),
+                        reviewCount = p.optInt("userRatingCount", 0),
+                        openHours = p.optJSONObject("regularOpeningHours")
+                            ?.optJSONArray("weekdayDescriptions")?.optString(0, "").orEmpty()
+                    )
+                )
+            }
+
+            Log.d("GooglePlaces", "Step 1 - API returned ${results.size} nearby pet grooming shops")
+            Result.success(results)
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Grooming network/parsing error: ${e.message}", e)
+            Result.failure(e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun parseLocalityAndCountry(components: JSONArray?): Pair<String, String> {
         if (components == null) return Pair("", "")
         var city = ""
@@ -145,4 +268,13 @@ class GooglePlacesDiscoverySource(
         }
         return Pair(city, country)
     }
+
+//    override suspend fun searchNearbyGrooming(
+//        latitude: Double,
+//        longitude: Double,
+//        radiusMeters: Double
+//    ): Result<List<DiscoveredGroomingPlaces>> {
+//        TODO("Not yet implemented")
+//    }
+
 }

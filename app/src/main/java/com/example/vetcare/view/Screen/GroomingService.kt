@@ -1,80 +1,121 @@
 package com.example.vetcare.view.Screen
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.vetcare.ViewModel.DistanceFilterOption
 import com.example.vetcare.ViewModel.GroomingViewModel
 import com.example.vetcare.data.GroomingSalonItem
+import com.example.vetcare.ui.theme.DarkBlue
+import com.example.vetcare.utils.IntentUtils
+import com.example.vetcare.utils.LocationHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroomingService(
     viewModel: GroomingViewModel = viewModel(),
-    locationLabel: String = "Gurugram, India",
+    locationLabel: String = "Current Location", // [MODIFIED] Default to Current Location
+    userLatitude: Double = 0.0, // [ADDED] User latitude from AppNavigation
+    userLongitude: Double = 0.0, // [ADDED] User longitude from AppNavigation
     onBackClick: () -> Unit,
     onBookGroomingClick: (GroomingSalonItem, String, String, Int) -> Unit,
     onCallClick: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // [ADDED] Automatically trigger Google Places grooming discovery when location is available
+    LaunchedEffect(userLatitude, userLongitude) {
+        if (userLatitude != 0.0 || userLongitude != 0.0) {
+            viewModel.syncNearbyGroomingFromGoogle(userLatitude, userLongitude)
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            viewModel.startLiveLocationTracking(context)
+        } else {
+            viewModel.onPermissionResult(context, false)
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (LocationHelper.hasLocationPermission(context)) {
+            viewModel.startLiveLocationTracking(context)
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    val radiusOptions = listOf("Within 1 KM", "Within 3 KM", "Within 5 KM", "Within 10 KM", "Current City", "Full List")
     val categories = listOf("All", "Full Grooming", "Bath & Brush", "Nail Trim", "Home Service")
+    val sortOptions = listOf("Nearest First", "Top Rated", "Lowest Price")
+
+    var selectedRadius by remember { mutableStateOf("Current City") }
+    var selectedSort by remember { mutableStateOf("Nearest First") }
+    var showSortMenu by remember { mutableStateOf(false) }
     var showPreferenceDialog by remember { mutableStateOf(false) }
+
+    // Apply distance radius filter & sorting on top of ViewModel's filtered salons
+    val displayedSalons = remember(uiState.filteredSalons, selectedRadius, selectedSort) {
+        val maxKm = when (selectedRadius) {
+            "Within 1 KM" -> 1.0
+            "Within 3 KM" -> 3.0
+            "Within 5 KM" -> 5.0
+            "Within 10 KM" -> 10.0
+            "Within 20 KM" -> 20.0
+            else -> null
+        }
+
+        val radiusFiltered = if (maxKm == null) {
+            uiState.filteredSalons
+        } else {
+            uiState.filteredSalons.filter { salon ->
+                val km = parseDistanceKm(salon.distance)
+                km != null && km <= maxKm
+            }
+        }
+
+        when (selectedSort) {
+            "Top Rated" -> radiusFiltered.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
+            // [MODIFIED] Use effectiveStartingPrice so both startingPrice and basePriceMedium work
+            "Lowest Price" -> radiusFiltered.sortedBy {
+                if (it.effectiveStartingPrice > 0) it.effectiveStartingPrice else Int.MAX_VALUE
+            }
+            else -> radiusFiltered.sortedBy { parseDistanceKm(it.distance) ?: Double.MAX_VALUE }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
@@ -119,7 +160,7 @@ fun GroomingService(
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.LocationOn,
+                            imageVector = Icons.Default.MyLocation,
                             contentDescription = null,
                             tint = Color(0xFF0F766E),
                             modifier = Modifier.size(12.dp)
@@ -173,48 +214,120 @@ fun GroomingService(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .height(48.dp)
             )
 
             // 2. Service Mode & Pet Size Selector Banner
             Surface(
                 onClick = { showPreferenceDialog = true },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = Color(0xFFD9F2EC),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "${uiState.serviceMode} • ${uiState.petTypeAndSize}",
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF0F172A),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-
                     Icon(
                         imageVector = Icons.Default.Tune,
                         contentDescription = "Change Service Mode or Pet Size",
                         tint = Color(0xFF0F766E),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            // 3. Single-Row Horizontally Scrollable Filter Chips
+            // 3. Distance Radius Filter Chips (Within 1 KM, Within 3 KM, Within 5 KM, Within 10 KM)
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(top = 6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(radiusOptions) { radius ->
+                    val isSelected = selectedRadius == radius
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { selectedRadius = radius },
+                        label = {
+                            Text(
+                                text = radius,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DarkBlue,
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = DarkBlue
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = Color(0xFFCBD5E1)
+                        )
+                    )
+                }
+
+                items(DistanceFilterOption.entries) { option ->
+                    val isSelected = uiState.selectedDistanceGroomingFilter == option
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            if (option.radiusKm != null && uiState.userLocation == null) {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                            viewModel.onDistanceFilterSelect(option)
+                        },
+                        label = {
+                            Text(
+                                text = option.label,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0F766E),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF334155)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = Color(0xFFCBD5E1)
+                        )
+                    )
+                }
+            }
+
+            // 4. Service Category Filter Chips
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -231,9 +344,9 @@ fun GroomingService(
                                 maxLines = 1
                             )
                         },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(10.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF1E3A5F),
+                            selectedContainerColor = DarkBlue,
                             selectedLabelColor = Color.White,
                             containerColor = Color.White,
                             labelColor = Color(0xFF334155)
@@ -247,29 +360,121 @@ fun GroomingService(
                 }
             }
 
-            // 4. Grooming Salons List
+            // 5. Found Count + Total Available Count + Sort Dropdown (Matches Veterinary Clinics)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = "${displayedSalons.size} Salons Found",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkBlue
+                    )
+                    Text(
+                        text = "${uiState.allSalons.size} grooming salons available in total",
+                        fontSize = 11.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+
+                Box {
+                    Surface(
+                        onClick = { showSortMenu = true },
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = null,
+                                tint = DarkBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = selectedSort,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DarkBlue
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false },
+                        containerColor = Color.White
+                    ) {
+                        sortOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = option,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (option == selectedSort) FontWeight.Bold else FontWeight.Normal,
+                                        color = DarkBlue
+                                    )
+                                },
+                                onClick = {
+                                    selectedSort = option
+                                    showSortMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Grooming Salons List
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Color(0xFF0F766E))
+                }
+            } else if (displayedSalons.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No grooming salons found for the selected distance or filter.",
+                        fontSize = 13.sp,
+                        color = Color(0xFF64748B)
+                    )
                 }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(uiState.filteredSalons, key = { it.id }) { salon ->
-                        val sessionPrice = uiState.adjustedPrice(salon.basePriceMedium)
+                    items(
+                        items = displayedSalons,
+                        key = { it.id.ifBlank { it.placeId.ifBlank { it.hashCode().toString() } } }
+                    ) { salon ->
                         GroomingSalonCard(
                             salon = salon,
-                            sessionPrice = sessionPrice,
+                            formattedDistance = salon.distance,
                             onCallClick = { onCallClick(salon.phone) },
-                            onBookClick = {
-                                onBookGroomingClick(
-                                    salon,
-                                    uiState.serviceMode,
-                                    uiState.petTypeAndSize,
-                                    sessionPrice
-                                )
+                            onDirectionClick = {
+                                // [MODIFIED] Use displayAddress so both Google Places and Firestore addresses work
+                                val target = listOf(salon.displaySalonName, salon.displayAddress)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(", ")
+                                    .ifBlank { "${salon.latitude},${salon.longitude}" }
+                                IntentUtils.openGoogleMapsDirections(context, target)
+                            },
+                            onViewDetailsClick = {
+                                onBookGroomingClick(salon, "Full Grooming", "Salon Visit", 4)
                             }
                         )
                     }
@@ -335,162 +540,14 @@ fun GroomingService(
     }
 }
 
-@Composable
-fun GroomingSalonCard(
-    salon: GroomingSalonItem,
-    sessionPrice: Int,
-    onCallClick: () -> Unit,
-    onBookClick: () -> Unit
-) {
-    Surface(
-        onClick = onBookClick,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AsyncImage(
-                model = salon.imageUrl,
-                contentDescription = salon.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(62.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFE2E8F0))
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = salon.name,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = salon.servicesSummary.ifBlank { salon.category },
-                    fontSize = 11.sp,
-                    color = Color(0xFF475569),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = salon.location,
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Session Price
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "₹$sessionPrice",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
-                    )
-                    Text(
-                        text = " / session",
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B)
-                    )
-                }
-
-                Spacer(Modifier.height(2.dp))
-
-                // Golden Rating + Distance + Slots Badge
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
-                            Text(salon.rating.ifBlank { "4.9" }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF1F5F9)) {
-                        Text(
-                            text = salon.distance.ifBlank { "1.3 km" },
-                            color = Color(0xFF1E3A5F),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (salon.slotsAvailableToday) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                    ) {
-                        Text(
-                            text = if (salon.slotsAvailableToday) "Slots Today" else "Booked Out",
-                            color = if (salon.slotsAvailableToday) Color(0xFF15803D) else Color(0xFFB91C1C),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            // Stacked Action Buttons
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(
-                    onClick = onCallClick,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color(0xFFE0F2F1), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Call,
-                        contentDescription = "Call",
-                        tint = Color(0xFF0F766E),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onBookClick,
-                    enabled = salon.slotsAvailableToday,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color(0xFF1E3A5F), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCut,
-                        contentDescription = "Book Grooming",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
+private fun parseDistanceKm(distanceText: String): Double? {
+    val clean = distanceText.trim().lowercase()
+    if (clean.isBlank()) return null
+    val numeric = Regex("""(\d+(\.\d+)?)""").find(clean)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+        ?: return null
+    return if (clean.contains("m") && !clean.contains("km")) {
+        numeric / 1000.0
+    } else {
+        numeric
     }
 }
