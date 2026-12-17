@@ -1,5 +1,6 @@
 package com.example.vetcare.model.FirebaseRepository
 
+import android.util.Log
 import com.example.vetcare.data.BoardingFacilityItem
 import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.GroomingSalonItem
@@ -8,6 +9,7 @@ import com.example.vetcare.data.PetFoodItem
 import com.example.vetcare.data.PharmacyItem
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -116,6 +118,88 @@ class FirestoreClinicRepository(
                 trySend(Result.success(salons))
             }
         awaitClose { listener.remove() }
+    }
+
+    suspend fun saveDiscoveredGroomingSalons(salons: List<GroomingSalonItem>) {
+        if (salons.isEmpty()) {
+            Log.w("GooglePlaces", "Step 3 - Aborted: salons list is empty")
+            return
+        }
+        val collection = db.collection("grooming_salons")
+        val pendingCollection = db.collection("pending_partner") // [ADDED]
+        val batch = db.batch()
+        var count = 0
+
+        salons.forEach { salon ->
+            val docId = salon.placeId.ifBlank { salon.id }
+            if (docId.isNotBlank()) {
+                val docRef = collection.document(docId)
+                val data = mapOf(
+                    "id" to docId,
+                    "placeId" to docId,
+                    "salonName" to salon.displaySalonName,
+                    "name" to salon.displaySalonName,
+                    "category" to salon.category,
+                    "servicesSummary" to salon.displayServices,
+                    "address" to salon.displayAddress,
+                    "location" to salon.displayAddress,
+                    "city" to salon.city,
+                    "phone" to salon.phone,
+                    "rating" to salon.rating,
+                    "reviewCount" to salon.reviewCount,
+                    "latitude" to salon.latitude,
+                    "longitude" to salon.longitude,
+                    "openHours" to salon.effectiveOpenHours,
+                    "isOpen" to salon.isOpen,
+                    "isVerified" to false,
+                    "isActive" to true,
+                    "dataSource" to "google_places"
+                )
+                batch.set(docRef, data, SetOptions.merge())
+
+                // 2. [ADDED] Write to pending_partner for admin review/verification
+                val pendingDocRef = pendingCollection.document(docId)
+                val pendingData = hashMapOf(
+                    "id" to docId,
+                    "placeId" to docId,
+                    "partnerType" to "grooming", // Helps distinguish from veterinary clinics
+                    "businessName" to salon.displaySalonName,
+                    "salonName" to salon.displaySalonName,
+                    "name" to salon.displaySalonName,
+                    "category" to salon.category,
+                    "servicesSummary" to salon.displayServices,
+                    "address" to salon.displayAddress,
+                    "city" to salon.city,
+                    "phone" to salon.phone,
+                    "rating" to salon.rating,
+                    "reviewCount" to salon.reviewCount,
+                    "latitude" to salon.latitude,
+                    "longitude" to salon.longitude,
+                    "openHours" to salon.effectiveOpenHours,
+                    "status" to "pending",
+                    "isVerified" to false,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(pendingDocRef, pendingData, SetOptions.merge())
+
+                count++
+            }
+        }
+
+
+
+        if (count == 0) {
+            Log.w("GooglePlaces", "Step 3 - Aborted: all salons had blank placeId/id")
+            return
+        }
+
+        try {
+            batch.commit().await()
+            Log.d("GooglePlaces", "Step 3 - SUCCESS: Committed $count salons to grooming_salons")
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Step 3 - FAILED: ${e.message}", e)
+        }
     }
 
     fun getNotifications(): Flow<Result<List<NotificationItem>>> = callbackFlow {
