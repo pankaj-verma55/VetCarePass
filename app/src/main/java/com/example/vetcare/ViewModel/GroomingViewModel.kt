@@ -122,54 +122,61 @@ class GroomingViewModel(
         }
         lastFetchedCoords = Pair(latitude, longitude)
         isSyncingGrooming = true
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            try {
+                _uiState.update { it.copy(isLoading = true) }
 
-            // 1. Check strict 20 km radius first
-            val primarySalons = placesSource
-                .searchNearbyGrooming(latitude, longitude, primaryRadiusMeters)
-                .getOrDefault(emptyList())
-
-            val hasLocalFirestoreSalons = firestoreSalons.any { salon ->
-                if (salon.latitude == 0.0 && salon.longitude == 0.0) false
-                else {
-                    val d = FloatArray(1)
-                    Location.distanceBetween(latitude, longitude, salon.latitude, salon.longitude, d)
-                    d[0] <= primaryRadiusMeters
-                }
-            }
-
-            if (primarySalons.isNotEmpty() || hasLocalFirestoreSalons) {
-                val mapped = primarySalons.map { it.toGroomingSalonItem() }
-                googleSalons = mapped
-                if (mapped.isNotEmpty()) {
-                    Log.d("GooglePlaces", "Step 2 - Calling Firestore save for ${mapped.size} salons")
-                    repository.saveDiscoveredGroomingSalons(mapped)
-                }
-                _uiState.update {
-                    it.copy(
-                        activeSearchRadiusKm = (primaryRadiusMeters / 1000).toInt(),
-                        isExpandedRange = false
-                    )
-                }
-                mergeAndPublish(isLoading = false)
-            } else {
-                // 2. Auto-expand to max 100 km range if nothing exists inside 20 km
-                val expandedSalons = placesSource
-                    .searchNearbyGrooming(latitude, longitude, maxFallbackRadiusMeters)
+                // 1. Check strict 20 km radius first
+                val primarySalons = placesSource
+                    .searchNearbyGrooming(latitude, longitude, primaryRadiusMeters)
                     .getOrDefault(emptyList())
-                val mappedExpanded = expandedSalons.map { it.toGroomingSalonItem() }
-                googleSalons = mappedExpanded
-                if (mappedExpanded.isNotEmpty()) {
-                    repository.saveDiscoveredGroomingSalons(mappedExpanded)
+
+                val hasLocalFirestoreSalons = firestoreSalons.any { salon ->
+                    if (salon.latitude == 0.0 && salon.longitude == 0.0) false
+                    else {
+                        val d = FloatArray(1)
+                        Location.distanceBetween(latitude, longitude, salon.latitude, salon.longitude, d)
+                        d[0] <= primaryRadiusMeters
+                    }
                 }
-                _uiState.update {
-                    it.copy(
-                        activeSearchRadiusKm = (maxFallbackRadiusMeters / 1000).toInt(),
-                        isExpandedRange = expandedSalons.isNotEmpty()
-                    )
+
+                if (primarySalons.isNotEmpty() || hasLocalFirestoreSalons) {
+                    val mapped = primarySalons.map { it.toGroomingSalonItem() }
+                    googleSalons = mapped
+                    if (mapped.isNotEmpty()) {
+                        Log.d("GooglePlaces", "Step 2 - Calling Firestore save for ${mapped.size} salons")
+                        repository.saveDiscoveredGroomingSalons(mapped)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            activeSearchRadiusKm = (primaryRadiusMeters / 1000).toInt(),
+                            isExpandedRange = false
+                        )
+                    }
+                    mergeAndPublish(isLoading = false)
+                } else {
+                    // 2. Auto-expand to max 100 km range if nothing exists inside 20 km
+                    val expandedSalons = placesSource
+                        .searchNearbyGrooming(latitude, longitude, maxFallbackRadiusMeters)
+                        .getOrDefault(emptyList())
+                    val mappedExpanded = expandedSalons.map { it.toGroomingSalonItem() }
+                    googleSalons = mappedExpanded
+                    if (mappedExpanded.isNotEmpty()) {
+                        Log.d("GooglePlaces", "Step 2 - Calling Firestore save for ${mappedExpanded.size} expanded salons")
+                        repository.saveDiscoveredGroomingSalons(mappedExpanded)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            activeSearchRadiusKm = (maxFallbackRadiusMeters / 1000).toInt(),
+                            isExpandedRange = expandedSalons.isNotEmpty()
+                        )
+                    }
+                    mergeAndPublish(isLoading = false)
                 }
-                mergeAndPublish(isLoading = false)
+            } finally {
+                // Always reset the guard, even if an exception occurs
+                isSyncingGrooming = false
             }
         }
     }
@@ -225,7 +232,7 @@ class GroomingViewModel(
                         latitude = liveGeo.latitude,
                         longitude = liveGeo.longitude
                     )
-                    Log.d("GroomingSync", "GPS received: ${liveGeo.latitude}, ${liveGeo.longitude}")
+                    Log.d("GooglePlaces", "GPS received: ${liveGeo.latitude}, ${liveGeo.longitude}")
                 }
 
                 val enrichedGeo = liveGeo.copy(

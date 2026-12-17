@@ -125,18 +125,43 @@ class FirestoreClinicRepository(
             Log.w("GooglePlaces", "Step 3 - Aborted: salons list is empty")
             return
         }
-        val collection = db.collection("grooming_salons")
-        val pendingCollection = db.collection("pending_partner") // [ADDED]
-        val batch = db.batch()
-        var count = 0
 
-        salons.forEach { salon ->
-            val docId = salon.placeId.ifBlank { salon.id }
-            if (docId.isNotBlank()) {
-                val docRef = collection.document(docId)
-                val data = mapOf(
-                    "id" to docId,
-                    "placeId" to docId,
+        val groomingCollection = db.collection("grooming_salons")
+        val pendingCollection = db.collection("pending_partners")
+
+        try {
+            // 1. Check both collections to avoid duplicates & ID collisions
+            val existingGrooming = groomingCollection.get().await()
+            val existingPending = pendingCollection.get().await()
+
+            val existingPlaceIds = existingGrooming.documents
+                .mapNotNull { it.getString("placeId")?.takeIf(String::isNotBlank) }
+                .toSet()
+
+            val maxGroomingId = existingGrooming.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            val maxPendingId = existingPending.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            var nextId = maxOf(maxGroomingId, maxPendingId)
+
+            val batch = db.batch()
+            var addedCount = 0
+
+            salons.forEach { salon ->
+                val placeId = salon.placeId.ifBlank { salon.id }
+                if (placeId.isBlank()) return@forEach
+
+                // Skip if this Google Place is already saved (prevents duplicate 13, 14, ... on re-sync)
+                if (placeId in existingPlaceIds) {
+                    return@forEach
+                }
+
+                // 2. Assign the next sequential numeric ID: "1", "2", "3", "4", "5"...
+                nextId += 1
+                val numericId = nextId.toString()
+
+                val salonDocRef = groomingCollection.document(numericId)
+                val salonData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId, // Keep Google placeId inside the document for photos/reviews
                     "salonName" to salon.displaySalonName,
                     "name" to salon.displaySalonName,
                     "category" to salon.category,
@@ -155,14 +180,13 @@ class FirestoreClinicRepository(
                     "isActive" to true,
                     "dataSource" to "google_places"
                 )
-                batch.set(docRef, data, SetOptions.merge())
+                batch.set(salonDocRef, salonData, SetOptions.merge())
 
-                // 2. [ADDED] Write to pending_partner for admin review/verification
-                val pendingDocRef = pendingCollection.document(docId)
+                val pendingDocRef = pendingCollection.document(numericId)
                 val pendingData = hashMapOf(
-                    "id" to docId,
-                    "placeId" to docId,
-                    "partnerType" to "grooming", // Helps distinguish from veterinary clinics
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "partnerType" to "grooming",
                     "businessName" to salon.displaySalonName,
                     "salonName" to salon.displaySalonName,
                     "name" to salon.displaySalonName,
@@ -182,21 +206,16 @@ class FirestoreClinicRepository(
                     "createdAt" to System.currentTimeMillis()
                 )
                 batch.set(pendingDocRef, pendingData, SetOptions.merge())
-
-                count++
+                addedCount++
             }
-        }
 
+            if (addedCount == 0) {
+                Log.d("GooglePlaces", "Step 3 - All ${salons.size} salons already exist in Firestore")
+                return
+            }
 
-
-        if (count == 0) {
-            Log.w("GooglePlaces", "Step 3 - Aborted: all salons had blank placeId/id")
-            return
-        }
-
-        try {
             batch.commit().await()
-            Log.d("GooglePlaces", "Step 3 - SUCCESS: Committed $count salons to grooming_salons")
+            Log.d("GooglePlaces", "Step 3 - SUCCESS: Saved $addedCount new salons with numeric IDs")
         } catch (e: Exception) {
             Log.e("GooglePlaces", "Step 3 - FAILED: ${e.message}", e)
         }

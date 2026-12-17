@@ -35,7 +35,6 @@ import com.example.vetcare.ViewModel.PharmacyViewModel
 import com.example.vetcare.ViewModel.ProfileViewModel
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
-import com.example.vetcare.view.Screen.GroomingDetailsScreen
 import com.example.vetcare.view.Screen.MedicineDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 import com.example.vetcare.view.Screen.ServicesCardScreen
@@ -49,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vetcare.ViewModel.ClinicWithDistance
 import com.example.vetcare.ViewModel.VeterinaryViewModel
-import com.example.vetcare.data.GroomingSalonItem
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.view.Screen.ClinicDetailsScreen
 import com.example.vetcare.view.Screen.GroomingDetailsScreen1
@@ -218,10 +216,14 @@ fun AppNavigation(
             )
         }
 
+        // [MODIFIED] Pass userLatitude, userLongitude & locationLabel so Google Places fetches nearby grooming salons
         composable(route = Screen.GroomingService.route) {
             val context = LocalContext.current
             GroomingService(
                 viewModel = groomingViewModel,
+                locationLabel = uiState.userLocation?.city?.ifBlank { "Current Location" } ?: "", // [ADDED]
+                userLatitude = uiState.userLocation?.latitude ?: 0.0, // [ADDED]
+                userLongitude = uiState.userLocation?.longitude ?: 0.0, // [ADDED]
                 onBackClick = { navController.popBackStack() },
                 onBookGroomingClick = { salon, _, _, _ ->
                     val targetId = salon.id.ifBlank { salon.placeId }
@@ -237,6 +239,26 @@ fun AppNavigation(
                 }
             )
         }
+
+//        composable(route = Screen.GroomingService.route) {
+//            val context = LocalContext.current
+//            GroomingService(
+//                viewModel = groomingViewModel,
+//                onBackClick = { navController.popBackStack() },
+//                onBookGroomingClick = { salon, _, _, _ ->
+//                    val targetId = salon.id.ifBlank { salon.placeId }
+//                    if (targetId.isNotBlank()) {
+//                        navController.navigate(Screen.GroomingDetail.createRoute(targetId))
+//                    }
+//                },
+//                onCallClick = { phone ->
+//                    if (phone.isNotBlank()) {
+//                        val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
+//                        context.startActivity(intent)
+//                    }
+//                }
+//            )
+//        }
 
         composable(
             route = Screen.GroomingDetail.route,

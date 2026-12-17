@@ -1,7 +1,7 @@
 package com.example.vetcare.data.repository
 
 import android.util.Log
-import com.example.vetcare.data.remote.places.ClinicDiscoverySource
+import com.example.vetcare.data.remote.places.DiscoverySource
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class FirebaseClinicSyncRepository(
-    private val discoverySource: ClinicDiscoverySource,
+    private val discoverySource: DiscoverySource,
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : ClinicSyncRepository {
 
