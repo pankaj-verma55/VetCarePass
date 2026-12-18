@@ -34,7 +34,7 @@ data class BoardingUiState(
     val displayedBoarding: List<BoardingWithDistance> = emptyList(),
     val searchQuery: String = "",
     val selectedCategory: String = "All",
-    val selectedDistanceBoardingFilter: DistanceFilterOption = DistanceFilterOption.CURRENT_CITY,
+    val selectedDistanceBoardingFilter: DistanceFilterOption = DistanceFilterOption.FULL_LIST,
     val selectedSortOption: SortOption = SortOption.NEAREST_FIRST,
     val userLocation: UserGeoLocation? = null,
     val locationStatus: LocationStatus = LocationStatus.UNKNOWN,
@@ -389,6 +389,12 @@ class BoardingViewModel(
     fun onSortOptionSelect(option: SortOption) {
         _uiState.update { current ->
             val updated = current.copy(selectedSortOption = option)
+            updated.copy(displayedBoarding = computeDisplayedListBoarding(updated))
+        }
+    }
+    fun onDistanceFilterSelect(option: DistanceFilterOption) {
+        _uiState.update { current ->
+            val updated = current.copy(selectedDistanceBoardingFilter = option)
             updated.copy(displayedBoarding = computeDisplayedListBoarding(updated))
         }
     }

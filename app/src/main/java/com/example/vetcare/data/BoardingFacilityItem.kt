@@ -24,16 +24,12 @@ data class BoardingFacilityItem(
     val servicesSummary: String = "day care, dog boarding, cat boarding",
     val longitude: Double = 0.0,
     @get:PropertyName("isAvailable")
-    @set:PropertyName("isAvailable")
     var isAvailable: Boolean = true,
     @get:PropertyName("isOpen")
-    @set:PropertyName("isOpen")
     var isOpen: Boolean = true,
     @get:PropertyName("isVerified")
-    @set:PropertyName("isVerified")
-    var isVerified: Boolean = false,
+    var isVerified: Boolean = true,
     @get:PropertyName("isActive")
-    @set:PropertyName("isActive")
     var isActive: Boolean = true,
     val phone: String = "",
     val imageUrl: String = "",

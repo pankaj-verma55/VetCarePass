@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.EditCalendar
@@ -78,13 +77,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.BoardingViewModel
+import com.example.vetcare.ViewModel.DistanceFilterOption
 import com.example.vetcare.ViewModel.SortOption
 import com.example.vetcare.data.BoardingFacilityItem
+import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
 import com.example.vetcare.utils.IntentUtils
 import com.example.vetcare.utils.LocationHelper
 import kotlin.Any
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardingService(
@@ -99,11 +99,64 @@ fun BoardingService(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var onVerificationClick by remember { mutableStateOf(BoardingFacilityItem()) }
 
     // Trigger Google Places boarding discovery if coordinates are passed from AppNavigation
     LaunchedEffect(userLatitude, userLongitude) {
         if (userLatitude != 0.0 || userLongitude != 0.0) {
             viewModel.syncNearbyBoardingFromGoogle(userLatitude, userLongitude)
+        }
+    }
+    val radiusOptions = listOf(
+        "Within 1 KM",
+        "Within 3 KM",
+        "Within 5 KM",
+        "Within 10 KM",
+        "Current City",
+        "Full List"
+    )
+    var selectedRadius by remember { mutableStateOf("Current City") }
+    val activeUserLat = uiState.userLocation?.latitude?.takeIf { it != 0.0 } ?: userLatitude
+    val activeUserLng = uiState.userLocation?.longitude?.takeIf { it != 0.0 } ?: userLongitude
+
+    val displayedRows = remember(
+        uiState.displayedBoarding,
+        selectedRadius,
+        activeUserLat,
+        activeUserLng
+    ) {
+        val maxKm = when (selectedRadius) {
+            "Within 1 KM" -> 1.0
+            "Within 3 KM" -> 3.0
+            "Within 5 KM" -> 5.0
+            "Within 10 KM" -> 10.0
+            "Within 20 KM" -> 20.0
+            else -> null
+        }
+
+        if (maxKm == null) {
+            uiState.displayedBoarding
+        } else {
+            uiState.displayedBoarding.filter { row ->
+                val f = row.boarding
+                val parsedKm = parseBoardingDistanceKm(f.distance)
+                when {
+                    parsedKm != null -> parsedKm <= maxKm
+                    (f.latitude != 0.0 || f.longitude != 0.0) &&
+                            (activeUserLat != 0.0 || activeUserLng != 0.0) -> {
+                        val moved = FloatArray(1)
+                        android.location.Location.distanceBetween(
+                            activeUserLat,
+                            activeUserLng,
+                            f.latitude,
+                            f.longitude,
+                            moved
+                        )
+                        (moved[0] / 1000.0) <= maxKm
+                    }
+                    else -> false
+                }
+            }
         }
     }
 
@@ -171,7 +224,18 @@ fun BoardingService(
         }
     ).firstOrNull() ?: "Detecting..."
 
-    val displayedRows = uiState.displayedBoarding
+    LaunchedEffect(
+        uiState.allFacilities.size,
+        uiState.displayedBoarding.size,
+        displayedRows.size,
+        selectedRadius,
+        uiState.selectedCategory
+    ) {
+        android.util.Log.d(
+            "BoardingCount",
+            "all=${uiState.allFacilities.size} | displayed=${uiState.displayedBoarding.size} | afterRadius=${displayedRows.size} | selectedRadius=$selectedRadius | category=${uiState.selectedCategory}"
+        )
+    }
 
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
@@ -328,6 +392,53 @@ fun BoardingService(
                 }
             }
 
+            // 3a. Distance Radius Filter Chips (Matches GroomingService)
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(DistanceFilterOption.entries) { option ->
+                    val isSelected = uiState.selectedDistanceBoardingFilter == option
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            if (option.radiusKm != null && uiState.userLocation == null) {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                            viewModel.onDistanceFilterSelect(option) // <-- Used here
+                        },
+                        label = {
+                            Text(
+                                text = option.label,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0F766E),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF334155)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = Color(0xFFCBD5E1)
+                        )
+                    )
+                }
+            }
+
             // 3. Single-Row Horizontally Scrollable Filter Chips
             LazyRow(
                 modifier = Modifier
@@ -457,7 +568,8 @@ fun BoardingService(
                                     uiState.checkOutDate,
                                     uiState.petSummary
                                 )
-                            }
+                            },
+                            onVerificationClick = { onVerificationClick }
                         )
                     }
                 }
@@ -522,7 +634,8 @@ fun BoardingFacilityCard(
     row: BoardingFacilityItem,
     onCallClick: () -> Unit,
     onDirectionClick: () -> Unit,
-    onViewDetailsClick: () -> Unit
+    onViewDetailsClick: () -> Unit,
+    onVerificationClick : () -> Unit
 ) {
 //    val facility = row.boarding
     var cardImageModel by remember(row.id, row.primaryImageUrl) {
@@ -588,31 +701,10 @@ fun BoardingFacilityCard(
                             modifier = Modifier.weight(1f, fill = false)
                         )
 
-                        if (row.isVerified) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFDCFCE7)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Verified",
-                                        tint = Color(0xFF15803D),
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = "Verified",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF15803D)
-                                    )
-                                }
-                            }
-                        }
+                        VerificationBadge(
+                            row.isVerified,
+                            onClick = { onVerificationClick() }
+                        )
                     }
 
                     Text(
@@ -681,6 +773,19 @@ fun BoardingFacilityCard(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                            // Open Now / Closed Pill
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (row.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                            ) {
+                                Text(
+                                    text = if (row.isOpen) "Open Now" else "Closed",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (row.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -776,5 +881,16 @@ fun BoardingFacilityCard(
                 }
             }
         }
+    }
+}
+private fun parseBoardingDistanceKm(distanceText: String): Double? {
+    val clean = distanceText.trim().lowercase()
+    if (clean.isBlank()) return null
+    val numeric = Regex("""(\d+(\.\d+)?)""").find(clean)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+        ?: return null
+    return if (clean.contains("m") && !clean.contains("km")) {
+        numeric / 1000.0
+    } else {
+        numeric
     }
 }

@@ -109,7 +109,7 @@ fun GroomingSalonCard(
                             modifier = Modifier.weight(1f, fill = false)
                         )
 
-                        GroomingVerificationBadge(
+                        VerificationBadge(
                             isVerified = salon.isVerified,
                             onClick = onVerificationClick
                         )
@@ -338,7 +338,7 @@ fun GroomingSalonCard(
 }
 
 @Composable
-private fun GroomingVerificationBadge(
+fun VerificationBadge(
     isVerified: Boolean,
     onClick: (() -> Unit)? = null
 ) {
