@@ -385,7 +385,7 @@ fun VeterinaryService(
                         onDismissRequest = { showSortMenu = false },
                         containerColor = Color.White
                     ) {
-                        ClinicSortOption.entries.forEach { sortOption ->
+                        SortOption.entries.forEach { sortOption ->
                             DropdownMenuItem(
                                 text = {
                                     Text(

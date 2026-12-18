@@ -98,11 +98,118 @@ class FirestoreClinicRepository(
                     return@addSnapshotListener
                 }
                 val facilities = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(BoardingFacilityItem::class.java)?.copy(id = doc.id)
+                    val verifiedFromDoc = doc.getBoolean("isVerified") ?: false
+                    val activeFromDoc = doc.getBoolean("isActive") ?: true
+                    val availableFromDoc = doc.getBoolean("isAvailable") ?: true
+                    val openFromDoc = doc.getBoolean("isOpen") ?: true
+
+                    doc.toObject(BoardingFacilityItem::class.java)?.copy(
+                        id = doc.id,
+                        isVerified = verifiedFromDoc,
+                        isActive = activeFromDoc,
+                        isAvailable = availableFromDoc,
+                        isOpen = openFromDoc
+                    )
                 } ?: emptyList()
                 trySend(Result.success(facilities))
             }
         awaitClose { listener.remove() }
+    }
+
+    suspend fun saveDiscoveredBoardingHotels(facilities: List<BoardingFacilityItem>) {
+        if (facilities.isEmpty()) {
+            Log.w("GooglePlaces", "Boarding Step 3 - Aborted: list is empty")
+            return
+        }
+
+        val boardingCollection = db.collection("boarding_facilities")
+        val pendingCollection = db.collection("pending_partners")
+
+        try {
+            val existingBoarding = boardingCollection.get().await()
+            val existingPending = pendingCollection.get().await()
+
+            val existingPlaceIds = existingBoarding.documents
+                .mapNotNull { it.getString("placeId")?.takeIf(String::isNotBlank) }
+                .toSet()
+
+            val maxBoardingId = existingBoarding.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            val maxPendingId = existingPending.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            var nextId = maxOf(maxBoardingId, maxPendingId)
+
+            val batch = db.batch()
+            var addedCount = 0
+
+            facilities.forEach { boarding ->
+                val placeId = boarding.placeId.ifBlank { boarding.id }
+                if (placeId.isBlank() || placeId in existingPlaceIds) return@forEach
+
+                nextId += 1
+                val numericId = nextId.toString()
+
+                val boardingDocRef = boardingCollection.document(numericId)
+                val boardingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "name" to boarding.name,
+                    "category" to boarding.category,
+                    "amenities" to boarding.amenities.ifBlank { "AC Kennels • CCTV • Daily Care" },
+                    "location" to boarding.location,
+                    "city" to boarding.city,
+                    "pricePerNight" to boarding.pricePerNight,
+                    "phone" to boarding.phone,
+                    "rating" to boarding.rating,
+                    "reviewCount" to boarding.reviewCount,
+                    "latitude" to boarding.latitude,
+                    "longitude" to boarding.longitude,
+                    "openHours" to boarding.openHours,
+                    "isAvailable" to boarding.isAvailable,
+                    "isOpen" to boarding.isOpen,
+                    "isVerified" to false,
+                    "isActive" to true,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(boardingDocRef, boardingData, SetOptions.merge())
+
+                val pendingDocRef = pendingCollection.document(numericId)
+                val pendingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "partnerType" to "boarding",
+                    "targetCollection" to "boarding_facilities",
+                    "businessName" to boarding.name,
+                    "name" to boarding.name,
+                    "category" to boarding.category,
+                    "amenities" to boarding.amenities,
+                    "address" to boarding.location,
+                    "location" to boarding.location,
+                    "city" to boarding.city,
+                    "phone" to boarding.phone,
+                    "rating" to boarding.rating,
+                    "reviewCount" to boarding.reviewCount,
+                    "latitude" to boarding.latitude,
+                    "longitude" to boarding.longitude,
+                    "openHours" to boarding.openHours,
+                    "status" to "pending",
+                    "isVerified" to false,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(pendingDocRef, pendingData, SetOptions.merge())
+                addedCount++
+            }
+
+            if (addedCount == 0) {
+                Log.d("GooglePlaces", "Boarding Step 3 - All ${facilities.size} facilities already exist in Firestore")
+                return
+            }
+
+            batch.commit().await()
+            Log.d("GooglePlaces", "Boarding Step 3 - SUCCESS: Saved $addedCount new boarding facilities")
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Boarding Step 3 - FAILED: ${e.message}", e)
+        }
     }
 
     fun getGroomingSalons(): Flow<Result<List<GroomingSalonItem>>> = callbackFlow {

@@ -205,15 +205,32 @@ fun AppNavigation(
             arguments = listOf(navArgument("facilityId") { type = NavType.StringType })
         ) { backStackEntry ->
             val facilityId = backStackEntry.arguments?.getString("facilityId") ?: ""
-
-            BoardingDetailsScreen(
-                viewModel = boardingViewModel,
-                facilityId = facilityId,
-                onBackClick = { navController.popBackStack() },
-                onConfirmBookingClick = { facility, stayType, checkIn, checkOut, petSummary, totalPrice ->
-                    // Navigate to booking confirmation / payment screen
+            val boardingState by boardingViewModel.uiState.collectAsStateWithLifecycle()
+            val boarding = remember(boardingState.allFacilities, facilityId) {
+                boardingState.allFacilities.firstOrNull {
+                    it.id == facilityId || it.placeId == facilityId
                 }
-            )
+            }
+            if (boarding != null) {
+                BoardingDetailsScreen(
+                    boarding = boarding,
+                    viewModel = boardingViewModel,
+                    facilityId = facilityId,
+                    onBackClick = { navController.popBackStack() },
+                    onShareClick = {
+
+                    }
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = DarkBlue)
+                }
+            }
+
+
         }
 
         // [MODIFIED] Pass userLatitude, userLongitude & locationLabel so Google Places fetches nearby grooming salons

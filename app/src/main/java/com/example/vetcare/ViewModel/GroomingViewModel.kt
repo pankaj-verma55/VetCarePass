@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vetcare.BuildConfig
 import com.example.vetcare.data.GroomingSalonItem
-import com.example.vetcare.data.remote.places.DiscoveredClinicDto
 import com.example.vetcare.data.remote.places.DiscoveredGroomingPlaces
 import com.example.vetcare.data.remote.places.GooglePlacesDiscoverySource
 import com.example.vetcare.model.FirebaseRepository.FirestoreClinicRepository
@@ -36,7 +35,7 @@ data class GroomingUiState(
     val fallbackCity: String = "-",
     val displayedGrooming: List<GroomingWithDistance> = emptyList(),
     val allActiveGrooming: List<GroomingSalonItem> = emptyList(),
-    val selectedSortOption: ClinicSortOption = ClinicSortOption.NEAREST_FIRST,
+    val selectedSortOption: SortOption = SortOption.NEAREST_FIRST,
     val locationStatus: LocationStatus = LocationStatus.UNKNOWN,
     val selectedDistanceGroomingFilter: DistanceFilterOption = DistanceFilterOption.CURRENT_CITY,
     val selectedSalon: GroomingSalonItem? = null,
@@ -294,7 +293,7 @@ class GroomingViewModel(
         distanceFilter: DistanceFilterOption,
         category: String,
         query: String,
-        sortOption: ClinicSortOption
+        sortOption: SortOption
     ): List<GroomingWithDistance> {
         val enriched = grooming.map { groom ->
             val distKm = DistanceUtils.calculateDistanceKm(
@@ -356,21 +355,21 @@ class GroomingViewModel(
 
         // 4. Sorting (uses grooming rating & starting price instead of doctor experience/fee)
         return when (sortOption) {
-            ClinicSortOption.NEAREST_FIRST -> filtered.sortedWith(
+            SortOption.NEAREST_FIRST -> filtered.sortedWith(
                 compareBy<GroomingWithDistance> { it.distanceKm ?: Double.MAX_VALUE }
                     .thenByDescending { it.grooming.parsedRating }
             )
-            ClinicSortOption.HIGHEST_RATED,
-            ClinicSortOption.MOST_EXPERIENCED -> filtered.sortedWith(
+            SortOption.HIGHEST_RATED,
+            SortOption.MOST_EXPERIENCED -> filtered.sortedWith(
                 compareByDescending<GroomingWithDistance> { it.grooming.parsedRating }
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
-            ClinicSortOption.LOWEST_FEE -> filtered.sortedWith(
+            SortOption.LOWEST_FEE -> filtered.sortedWith(
                 compareBy<GroomingWithDistance> {
                     if (it.grooming.effectiveStartingPrice <= 0) Int.MAX_VALUE else it.grooming.effectiveStartingPrice
                 }.thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
-            ClinicSortOption.HIGHEST_FEE -> filtered.sortedWith(
+            SortOption.HIGHEST_FEE -> filtered.sortedWith(
                 compareByDescending<GroomingWithDistance> { it.grooming.effectiveStartingPrice }
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
