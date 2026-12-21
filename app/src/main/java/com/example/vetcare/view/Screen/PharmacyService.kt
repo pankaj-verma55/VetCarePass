@@ -1,21 +1,14 @@
 package com.example.vetcare.view.Screen
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,61 +16,88 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AddShoppingCart
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.vetcare.ViewModel.PharmacySortOption
 import com.example.vetcare.ViewModel.PharmacyViewModel
 import com.example.vetcare.data.PharmacyItem
+import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
+import com.example.vetcare.utils.LocationHelper
+import kotlin.Any
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PharmacyService(
     viewModel: PharmacyViewModel = viewModel(),
-    locationLabel: String = "Gurugram, India",
+    locationLabel: String = "current Location",
     onBackClick: () -> Unit,
-    onBuyNowClick: (PharmacyItem) -> Unit,
-    onRxRequiredPrompt: (PharmacyItem) -> Unit
+    onViewDetailsClick: (PharmacyItem) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val categories = listOf("All", "Flea & Tick", "Deworming", "Supplements", "Skin & Coat", "First Aid")
+    var showSortMenu by remember { mutableStateOf(false) }
 
-    // Image picker for "Got a Prescription? Upload"
+    LaunchedEffect(locationLabel) {
+        viewModel.setLocationContext(locationLabel)
+    }
+
+    val distanceChips = listOf(
+        "All", "Within 1 KM", "Within 3 KM", "Within 5 KM",
+        "Within 10 KM", "Current City", "Full List"
+    )
+    val attributeChips = listOf(
+        "All", "Verified Only", "Home Delivery", "24/7 Open",
+        "Vet Approved", "Open Now"
+    )
+
     val prescriptionPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let { viewModel.onPrescriptionUploaded(it.toString()) }
     }
 
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            viewModel.startLiveLocationTracking(context)
+        } else {
+            viewModel.onPermissionResult(context, false)
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (LocationHelper.hasLocationPermission(context)) {
+            viewModel.startLiveLocationTracking(context)
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
         containerColor = Color(0xFFF8FAFC),
@@ -94,21 +114,30 @@ fun PharmacyService(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
                             tint = Color(0xFF0F172A)
                         )
                     }
-                    Text(
-                        text = "Pet Pharmacy",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column {
+                        Text(
+                            text = "Pet Pharmacy",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F172A),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Nearby shops to call & order pet meds",
+                            fontSize = 10.sp,
+                            color = Color(0xFF64748B),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Surface(
@@ -149,7 +178,7 @@ fun PharmacyService(
                 onValueChange = viewModel::onSearchQueryChange,
                 placeholder = {
                     Text(
-                        text = "Search medicines, flea/tick, supplements...",
+                        text = "Search nearby pharmacies, areas, medicines...",
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -163,6 +192,15 @@ fun PharmacyService(
                         IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
                         }
+                    } else {
+                        IconButton(onClick = { viewModel.resetAllFilters() }) {
+                            Icon(
+                                imageVector = Icons.Default.FilterAltOff,
+                                contentDescription = "Reset Filters",
+                                tint = Color(0xFF64748B),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 },
                 singleLine = true,
@@ -175,35 +213,139 @@ fun PharmacyService(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .height(48.dp)
             )
 
-            // 2. Got a Prescription? Banner
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFFD9F2EC),
+            // 2. Filter Chip Row A: All + Distance / Scope
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(distanceChips) { chip ->
+                    val isSelected = uiState.selectedDistanceFilter == chip
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { viewModel.onDistanceFilterSelect(chip) },
+                        label = {
+                            Text(
+                                text = chip,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        },
+                        leadingIcon = if (chip.startsWith("Within") || chip == "Current City") {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        } else null,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF1E3A5F),
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF334155)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = Color(0xFFCBD5E1)
+                        )
+                    )
+                }
+            }
+
+            // 3. Filter Chip Row B: All + Attributes
+            LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(bottom = 6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(attributeChips) { chip ->
+                    val isSelected = uiState.selectedAttributeFilter == chip
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { viewModel.onAttributeFilterSelect(chip) },
+                        label = {
+                            Text(
+                                text = chip,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        },
+                        leadingIcon = if (chip == "Verified Only") {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Verified,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        } else null,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0F766E),
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF334155)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = Color(0xFFCBD5E1)
+                        )
+                    )
+                }
+            }
+
+            // 4. Call to Order Banner
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFD9F2EC),
+                border = BorderStroke(1.dp, Color(0xFFB2DFDB)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.PhoneInTalk,
+                        contentDescription = null,
+                        tint = Color(0xFF0F766E),
+                        modifier = Modifier.size(24.dp)
+                    )
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (uiState.prescriptionUri != null) "Prescription Attached" else "Got a Prescription?",
-                            fontSize = 14.sp,
+                            text = if (uiState.prescriptionUri != null) {
+                                "Prescription Attached"
+                            } else {
+                                "Call to Order Pet Medicines"
+                            },
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F172A),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (uiState.prescriptionUri != null) "Ready for Rx medicine orders" else "Upload prescription to order",
-                            fontSize = 11.sp,
+                            text = "Call any verified pharmacy to check stock or delivery.",
+                            fontSize = 10.sp,
                             color = Color(0xFF334155),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -216,84 +358,146 @@ fun PharmacyService(
                             containerColor = Color.White,
                             contentColor = Color(0xFF0F172A)
                         ),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(30.dp)
                     ) {
                         Text(
-                            text = if (uiState.prescriptionUri != null) "Change" else "Upload",
-                            fontSize = 12.sp,
+                            text = if (uiState.prescriptionUri != null) "Change Rx" else "Upload Rx",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
 
-            // 3. Single-Row Horizontally Scrollable Filter Chips
-            LazyRow(
+            // 5. Counts & Sort Row
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                items(categories) { category ->
-                    val isSelected = uiState.selectedCategory == category
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.onCategorySelect(category) },
-                        label = {
-                            Text(
-                                text = category,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1
-                            )
-                        },
-                        shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF1E3A5F),
-                            selectedLabelColor = Color.White,
-                            containerColor = Color.White,
-                            labelColor = Color(0xFF334155)
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = Color(0xFF0F766E)
-                        )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${uiState.filteredShops.size} Pharmacies Found",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = "${uiState.totalCountInCityOrApp} available in total",
+                        fontSize = 10.sp,
+                        color = Color(0xFF64748B),
+                        maxLines = 1
+                    )
+                }
+
+                Box {
+                    Row(
+                        modifier = Modifier.clickable { showSortMenu = true },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Sorted by ${uiState.sortOption.label}",
+                            fontSize = 11.sp,
+                            color = Color(0xFF475569)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Sort",
+                            tint = Color(0xFF475569),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false }
+                    ) {
+                        PharmacySortOption.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.label, fontSize = 12.sp) },
+                                onClick = {
+                                    viewModel.onSortSelect(option)
+                                    showSortMenu = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
-            // 4. Medicine List
-            if (uiState.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFF0F766E))
+            // 6. Content States
+            when {
+                uiState.isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color(0xFF0F766E))
+                    }
                 }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(uiState.filteredItems, key = { it.id }) { item ->
-                        PharmacyProductCard(
-                            item = item,
-                            onAddToCart = {
-                                if (item.isRxRequired && uiState.prescriptionUri == null) {
-                                    onRxRequiredPrompt(item)
-                                } else {
-                                    viewModel.addToCart(item.id)
-                                }
-                            },
-                            onBuyNow = {
-                                if (item.isRxRequired && uiState.prescriptionUri == null) {
-                                    onRxRequiredPrompt(item)
-                                } else {
-                                    onBuyNowClick(item)
-                                }
-                            }
+                uiState.errorMessage != null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = uiState.errorMessage ?: "Failed to load pharmacies",
+                            fontSize = 13.sp,
+                            color = Color(0xFFB91C1C)
                         )
+                    }
+                }
+                uiState.filteredShops.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "No pharmacies match these filters.",
+                                fontSize = 13.sp,
+                                color = Color(0xFF64748B)
+                            )
+                            TextButton(onClick = viewModel::resetAllFilters) {
+                                Text("Show All", color = Color(0xFF0F766E), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(uiState.filteredShops, key = { it.id }) { shop ->
+                            NearbyPharmacyShopCard(
+                                shop = shop,
+                                onCallClick = {
+                                    if (shop.phone.isNotBlank()) {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_DIAL, "tel:${shop.phone}".toUri())
+                                        )
+                                    }
+                                },
+                                onDirectionsClick = {
+                                    val query = if (shop.latitude != 0.0 && shop.longitude != 0.0) {
+                                        "google.navigation:q=${shop.latitude},${shop.longitude}"
+                                    } else {
+                                        "geo:0,0?q=${Uri.encode("${shop.name}, ${shop.address}")}"
+                                    }
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, query.toUri()))
+                                },
+                                onViewDetailsClick = { onViewDetailsClick(shop) }
+                            )
+                        }
                     }
                 }
             }
@@ -302,149 +506,212 @@ fun PharmacyService(
 }
 
 @Composable
-fun PharmacyProductCard(
-    item: PharmacyItem,
-    onAddToCart: () -> Unit,
-    onBuyNow: () -> Unit
+fun NearbyPharmacyShopCard(
+    shop: PharmacyItem,
+    onCallClick: () -> Unit,
+    onDirectionsClick: () -> Unit,
+    onViewDetailsClick: () -> Unit
 ) {
+    var cardImageModel by remember(shop.id, shop.primaryImageUrl) {
+        mutableStateOf<Any>(shop.primaryImageUrl.ifBlank { shop.fallbackImageRes })
+    }
+    LaunchedEffect(shop.id, shop.placeId, shop.primaryImageUrl) {
+        if (shop.primaryImageUrl.isBlank() && (shop.placeId.isNotBlank() || shop.hasValidCoordinates)) {
+            val liveUrl = GooglePlacePhotoResolver.fetchLivePhotoUrls(
+                placeId = shop.placeId,
+                latitude = shop.latitude,
+                longitude = shop.longitude,
+                maxPhotos = 1,
+                maxWidthPx = 400
+            ).firstOrNull()
+            if (!liveUrl.isNullOrBlank()) {
+                cardImageModel = liveUrl
+            }
+        } else {
+            cardImageModel = shop.primaryImageUrl.ifBlank { shop.fallbackImageRes }
+        }
+    }
     Surface(
-        onClick = onBuyNow,
+        onClick = onViewDetailsClick,
         shape = RoundedCornerShape(14.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AsyncImage(
-                model = item.imageUrl,
-                contentDescription = item.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(62.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFF8FAFC))
-                    .padding(4.dp)
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = item.name,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = item.subtitle.ifBlank { item.category },
-                    fontSize = 11.sp,
-                    color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "₹${item.price}",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                Box(modifier = Modifier.size(64.dp)) {
+                    AsyncImage(
+                        model = cardImageModel,
+                        contentDescription = shop.name,
+                        contentScale = ContentScale.Crop,
+                        onError = { state ->
+                            android.util.Log.e("PharmacyImg", "Failed ${shop.id}: ${state.result.throwable.message}")
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFE0F2F1))
                     )
-                    if (item.packSize.isNotBlank()) {
+                    if (shop.isVerified) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF16A34A),
+                            border = BorderStroke(1.5.dp, Color.White),
+                            modifier = Modifier
+                                .size(18.dp)
+                                .align(Alignment.BottomEnd)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = "Verified",
+                                tint = Color.White,
+                                modifier = Modifier.padding(2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
-                            text = " (${item.packSize})",
-                            fontSize = 11.sp,
+                            text = shop.name,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F172A),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (shop.isVerified) Color(0xFFDCFCE7) else Color(0xFFF1F5F9)
+                        ) {
+                            Text(
+                                text = if (shop.isVerified) "Verified" else "Not Verified",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (shop.isVerified) Color(0xFF15803D) else Color(0xFF64748B),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = "${shop.rating} (${shop.reviewCount}) • ${shop.distanceKm} KM",
+                            fontSize = 10.sp,
                             color = Color(0xFF475569),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
 
-                Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (shop.isOpen) {
+                            "Open Now (${shop.timings.ifBlank { "Daily" }})"
+                        } else {
+                            "Closed • ${shop.timings.ifBlank { "Check hours" }}"
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                // Rating + Stock + Rx/OTC Badges
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    // Golden Rating Badge
-                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
-                            Text(item.rating.ifBlank { "4.8" }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    Text(
+                        text = shop.address,
+                        fontSize = 10.sp,
+                        color = Color(0xFF475569),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                    // Stock Status Badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (item.inStock) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                    ) {
+                    if (shop.availabilitySummary.isNotBlank()) {
                         Text(
-                            text = if (item.inStock) "In Stock" else "Out of Stock",
-                            color = if (item.inStock) Color(0xFF15803D) else Color(0xFFB91C1C),
+                            text = shop.availabilitySummary,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    // Rx Required vs OTC Badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (item.isRxRequired) Color(0xFFFEE2E2) else Color(0xFFFEF3C7)
-                    ) {
-                        Text(
-                            text = if (item.isRxRequired) "Rx Required" else "OTC",
-                            color = if (item.isRxRequired) Color(0xFFB91C1C) else Color(0xFF92400E),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            color = Color(0xFF0F766E),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            // Stacked Action Buttons
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(
-                    onClick = onAddToCart,
-                    enabled = item.inStock,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color(0xFFE0F2F1), CircleShape)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Button(
+                    onClick = onCallClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0F766E),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AddShoppingCart,
-                        contentDescription = "Add to Cart",
-                        tint = Color(0xFF0F766E),
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Call", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
 
-                IconButton(
-                    onClick = onBuyNow,
-                    enabled = item.inStock,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color(0xFF1E3A5F), CircleShape)
+                OutlinedButton(
+                    onClick = onDirectionsClick,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, Color(0xFF1E3A5F)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF1E3A5F)),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
                 ) {
+                    Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("Directions", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier.clickable { onViewDetailsClick() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "View Details",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF1E3A5F),
+                        textDecoration = TextDecoration.Underline
+                    )
                     Icon(
-                        imageVector = Icons.Default.ShoppingBag,
-                        contentDescription = "Buy Now",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = Color(0xFF1E3A5F),
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }

@@ -35,7 +35,7 @@ import com.example.vetcare.ViewModel.PharmacyViewModel
 import com.example.vetcare.ViewModel.ProfileViewModel
 import com.example.vetcare.view.Screen.BoardingDetailsScreen
 import com.example.vetcare.view.Screen.FoodDetailsScreen
-import com.example.vetcare.view.Screen.MedicineDetailsScreen
+import com.example.vetcare.view.Screen.PharmacyDetailsScreen
 import com.example.vetcare.view.Screen.NotificationScreen
 import com.example.vetcare.view.Screen.ServicesCardScreen
 import androidx.compose.foundation.layout.Box
@@ -64,6 +64,7 @@ fun AppNavigation(
     val petFoodViewModel: PetFoodViewModel = viewModel()
     val groomingViewModel: GroomingViewModel = viewModel()
     val pharmacyViewModel: PharmacyViewModel = viewModel()
+    val pharmaUiState by pharmacyViewModel.uiState.collectAsState()
     val boardingViewModel: BoardingViewModel = viewModel()
     val veterinaryViewModel: VeterinaryViewModel = viewModel()
     NavHost(
@@ -170,17 +171,18 @@ fun AppNavigation(
             val context = LocalContext.current
             PharmacyService(
                 viewModel = pharmacyViewModel,
+                locationLabel = pharmaUiState.userLocation?.city?.ifBlank { "Current Location" } ?: "",
                 onBackClick = { navController.popBackStack() },
-                onBuyNowClick = { medicineItem ->
+                onViewDetailsClick = { medicineItem ->
                     navController.navigate(Screen.PharmacyIemDetail.createRoute(medicineItem.id))
                 },
-                onRxRequiredPrompt = { item ->
-                    Toast.makeText(
-                        context,
-                        "Please upload a vet prescription first to order ${item.name}",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+//                onRxRequiredPrompt = { item ->
+//                    Toast.makeText(
+//                        context,
+//                        "Please upload a vet prescription first to order ${item.name}",
+//                        Toast.LENGTH_SHORT
+//                    ).show()
+//                }
             )
         }
 
@@ -354,25 +356,35 @@ fun AppNavigation(
             arguments = listOf(navArgument("pharmacyId") { type = NavType.StringType })
         ) { backStackEntry ->
             val context = LocalContext.current
-            val medicineId = backStackEntry.arguments?.getString("pharmacyId") ?: ""
-            MedicineDetailsScreen(
-                viewModel = pharmacyViewModel,
-                medicineId = medicineId,
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onOpenCartClick = { /* Navigate to cart */ },
-                onRxRequiredPrompt = { item ->
-                    Toast.makeText(
-                        context,
-                        "Please upload a vet prescription first to order ${item.name}",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                },
-                onBuyNowClick = { medicine, weightRange, qty, total ->
-                    // Navigate to checkout screen
+
+            val medicineId = backStackEntry.arguments?.getString("pharmacyId").orEmpty()
+            val pharmaState by pharmacyViewModel.uiState.collectAsStateWithLifecycle()
+            val shop = remember(pharmaState.allActivePharmacy, medicineId) {
+                pharmaState.allActivePharmacy.firstOrNull {
+                    it.id == medicineId || it.placeId == medicineId
                 }
-            )
+            }
+            shop?.let {
+                PharmacyDetailsScreen(
+                    viewModel = pharmacyViewModel,
+                    shopId = medicineId,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    shop = it
+        //                onOpenCartClick = { /* Navigate to cart */ },
+        //                onRxRequiredPrompt = { item ->
+        //                    Toast.makeText(
+        //                        context,
+        //                        "Please upload a vet prescription first to order ${item.name}",
+        //                        Toast.LENGTH_SHORT
+        //                    ).show()
+        //                },
+        //                onBuyNowClick = { medicine, weightRange, qty, total ->
+        //                    // Navigate to checkout screen
+        //                }
+                )
+            }
         }
 
         composable(route = Screen.Notification.route) {

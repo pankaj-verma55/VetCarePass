@@ -18,4 +18,10 @@ interface DiscoverySource {
         longitude: Double,
         radiusMeters: Double = 20_000.0
     ): Result<List<DiscoverBoardingPlaces>>
+
+    suspend fun searchNearbyPharmacies(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double = 20_000.0
+    ): Result<List<DiscoveredPharmacyPlaces>>
 }

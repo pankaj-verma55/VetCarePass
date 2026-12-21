@@ -6,4 +6,9 @@ interface ClinicSyncRepository {
         longitude: Double,
         radiusKm: Double = 20.0
     ): Result<Int>
+    suspend fun syncNearbyPharmaciesIfNeeded(
+        latitude: Double,
+        longitude: Double,
+        radiusKm: Double = 20.0
+    ): Result<Int>
 }
