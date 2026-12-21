@@ -98,11 +98,118 @@ class FirestoreClinicRepository(
                     return@addSnapshotListener
                 }
                 val facilities = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(BoardingFacilityItem::class.java)?.copy(id = doc.id)
+                    val verifiedFromDoc = doc.getBoolean("isVerified") ?: false
+                    val activeFromDoc = doc.getBoolean("isActive") ?: true
+                    val availableFromDoc = doc.getBoolean("isAvailable") ?: true
+                    val openFromDoc = doc.getBoolean("isOpen") ?: true
+
+                    doc.toObject(BoardingFacilityItem::class.java)?.copy(
+                        id = doc.id,
+                        isVerified = verifiedFromDoc,
+                        isActive = activeFromDoc,
+                        isAvailable = availableFromDoc,
+                        isOpen = openFromDoc
+                    )
                 } ?: emptyList()
                 trySend(Result.success(facilities))
             }
         awaitClose { listener.remove() }
+    }
+
+    suspend fun saveDiscoveredBoardingHotels(facilities: List<BoardingFacilityItem>) {
+        if (facilities.isEmpty()) {
+            Log.w("GooglePlaces", "Boarding Step 3 - Aborted: list is empty")
+            return
+        }
+
+        val boardingCollection = db.collection("boarding_facilities")
+        val pendingCollection = db.collection("pending_partners")
+
+        try {
+            val existingBoarding = boardingCollection.get().await()
+            val existingPending = pendingCollection.get().await()
+
+            val existingPlaceIds = existingBoarding.documents
+                .mapNotNull { it.getString("placeId")?.takeIf(String::isNotBlank) }
+                .toSet()
+
+            val maxBoardingId = existingBoarding.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            val maxPendingId = existingPending.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            var nextId = maxOf(maxBoardingId, maxPendingId)
+
+            val batch = db.batch()
+            var addedCount = 0
+
+            facilities.forEach { boarding ->
+                val placeId = boarding.placeId.ifBlank { boarding.id }
+                if (placeId.isBlank() || placeId in existingPlaceIds) return@forEach
+
+                nextId += 1
+                val numericId = nextId.toString()
+
+                val boardingDocRef = boardingCollection.document(numericId)
+                val boardingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "name" to boarding.name,
+                    "category" to boarding.category,
+                    "amenities" to boarding.amenities.ifBlank { "AC Kennels • CCTV • Daily Care" },
+                    "location" to boarding.location,
+                    "city" to boarding.city,
+                    "pricePerNight" to boarding.pricePerNight,
+                    "phone" to boarding.phone,
+                    "rating" to boarding.rating,
+                    "reviewCount" to boarding.reviewCount,
+                    "latitude" to boarding.latitude,
+                    "longitude" to boarding.longitude,
+                    "openHours" to boarding.openHours,
+                    "isAvailable" to boarding.isAvailable,
+                    "isOpen" to boarding.isOpen,
+                    "isVerified" to false,
+                    "isActive" to true,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(boardingDocRef, boardingData, SetOptions.merge())
+
+                val pendingDocRef = pendingCollection.document(numericId)
+                val pendingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "partnerType" to "boarding",
+                    "targetCollection" to "boarding_facilities",
+                    "businessName" to boarding.name,
+                    "name" to boarding.name,
+                    "category" to boarding.category,
+                    "amenities" to boarding.amenities,
+                    "address" to boarding.location,
+                    "location" to boarding.location,
+                    "city" to boarding.city,
+                    "phone" to boarding.phone,
+                    "rating" to boarding.rating,
+                    "reviewCount" to boarding.reviewCount,
+                    "latitude" to boarding.latitude,
+                    "longitude" to boarding.longitude,
+                    "openHours" to boarding.openHours,
+                    "status" to "pending",
+                    "isVerified" to false,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(pendingDocRef, pendingData, SetOptions.merge())
+                addedCount++
+            }
+
+            if (addedCount == 0) {
+                Log.d("GooglePlaces", "Boarding Step 3 - All ${facilities.size} facilities already exist in Firestore")
+                return
+            }
+
+            batch.commit().await()
+            Log.d("GooglePlaces", "Boarding Step 3 - SUCCESS: Saved $addedCount new boarding facilities")
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Boarding Step 3 - FAILED: ${e.message}", e)
+        }
     }
 
     fun getGroomingSalons(): Flow<Result<List<GroomingSalonItem>>> = callbackFlow {
@@ -291,4 +398,173 @@ class FirestoreClinicRepository(
                 onError(e.localizedMessage ?: "Failed to save clinic")
             }
     }
+
+    fun getPharmacyShops1(): Flow<Result<List<PharmacyItem>>> = callbackFlow {
+        val listener = db.collection("pharmacy_items")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+
+                val shops = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        val rawRating = doc.get("rating")
+                        val ratingString = when (rawRating) {
+                            is Number -> rawRating.toDouble().toString()
+                            is String -> rawRating.trim().ifBlank { "0.0" }
+                            else -> "0.0"
+                        }
+
+                        val rawDistance = doc.get("distanceKm")
+                        val distanceKm = when (rawDistance) {
+                            is Number -> rawDistance.toDouble()
+                            is String -> rawDistance.trim().toDoubleOrNull() ?: 0.0
+                            else -> 0.0
+                        }
+
+                        val rawReviewCount = doc.get("reviewCount")
+                        val reviewCount = when (rawReviewCount) {
+                            is Number -> rawReviewCount.toInt()
+                            is String -> rawReviewCount.trim().toIntOrNull() ?: 0
+                            else -> 0
+                        }
+
+                        PharmacyItem(
+                            id = doc.id,
+                            placeId = doc.getString("placeId").orEmpty(),
+                            name = doc.getString("name")
+                                ?: doc.getString("pharmaName").orEmpty(),
+                            address = doc.getString("address")
+                                ?: doc.getString("location").orEmpty(),
+                            city = doc.getString("city").orEmpty(),
+                            phone = doc.getString("phone").orEmpty(),
+                            imageUrl = doc.getString("imageUrl").orEmpty(),
+                            rating = ratingString,
+                            reviewCount = reviewCount,
+                            distanceKm = distanceKm,
+                            isOpen = doc.getBoolean("isOpen") ?: true,
+                            isOpen24x7 = doc.getBoolean("isOpen24x7") ?: false,
+                            timings = doc.getString("timings").orEmpty(),
+                            isVerified = doc.getBoolean("isVerified") ?: false,
+                            hasHomeDelivery = doc.getBoolean("hasHomeDelivery") ?: true,
+                            isVetApproved = doc.getBoolean("isVetApproved") ?: false,
+                            isActive = doc.getBoolean("isActive") ?: true,
+                            availabilitySummary = doc.getString("availabilitySummary")
+                                ?: doc.getString("servicesSummary").orEmpty(),
+                            latitude = doc.getDouble("latitude") ?: 0.0,
+                            longitude = doc.getDouble("longitude") ?: 0.0
+                        )
+                    } catch (e: Exception) {
+                        Log.e("FirestoreRepo", "Skipping malformed pharmacy doc ${doc.id}: ${e.message}")
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(Result.success(shops))
+            }
+        awaitClose { listener.remove() }
+    }
+
+    suspend fun saveDiscoveredPharmacies(pharma: List<PharmacyItem>) {
+        if (pharma.isEmpty()) {
+            Log.w("GooglePlaces", "Step 3 - Aborted: salons list is empty")
+            return
+        }
+
+        val pharmaCollection = db.collection("pharmacy_items")
+        val pendingCollection = db.collection("pending_partners")
+
+        try {
+            // 1. Check both collections to avoid duplicates & ID collisions
+            val existingPharma = pharmaCollection.get().await()
+            val existingPending = pendingCollection.get().await()
+
+            val existingPlaceIds = existingPharma.documents
+                .mapNotNull { it.getString("placeId")?.takeIf(String::isNotBlank) }
+                .toSet()
+
+            val maxGroomingId = existingPharma.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            val maxPendingId = existingPending.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            var nextId = maxOf(maxGroomingId, maxPendingId)
+
+            val batch = db.batch()
+            var addedCount = 0
+
+            pharma.forEach { pharma ->
+                val placeId = pharma.placeId.ifBlank { pharma.id }
+                if (placeId.isBlank()) return@forEach
+
+                // Skip if this Google Place is already saved (prevents duplicate 13, 14, ... on re-sync)
+                if (placeId in existingPlaceIds) {
+                    return@forEach
+                }
+
+                // 2. Assign the next sequential numeric ID: "1", "2", "3", "4", "5"...
+                nextId += 1
+                val numericId = nextId.toString()
+
+                val pharmaDocRef = pharmaCollection.document(numericId)
+                val pharmaData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId, // Keep Google placeId inside the document for photos/reviews
+                    "pharmaName" to pharma.name,
+                    "name" to pharma.name,
+                    "category" to pharma.category,
+                    "servicesSummary" to pharma.availabilitySummary,
+                    "address" to pharma.displayAddress,
+                    "location" to pharma.displayAddress,
+                    "city" to pharma.city,
+                    "phone" to pharma.phone,
+                    "rating" to pharma.rating,
+                    "reviewCount" to pharma.reviewCount,
+                    "latitude" to pharma.latitude,
+                    "longitude" to pharma.longitude,
+                    "isOpen24x7" to pharma.isOpen24x7,
+                    "isOpen" to pharma.isOpen,
+                    "isVerified" to false,
+                    "isActive" to true,
+                    "dataSource" to "google_places"
+                )
+                batch.set(pharmaDocRef, pharmaData, SetOptions.merge())
+
+                val pendingDocRef = pendingCollection.document(numericId)
+                val pendingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "partnerType" to "pharmacy",
+                    "targetCollection" to "pharmacy_items",
+                    "businessName" to pharma.name,
+                    "name" to pharma.name,
+                    "category" to pharma.category,
+                    "servicesSummary" to pharma.availabilitySummary,
+                    "address" to pharma.displayAddress,
+                    "city" to pharma.city,
+                    "phone" to pharma.phone,
+                    "rating" to pharma.rating,
+                    "reviewCount" to pharma.reviewCount,
+                    "latitude" to pharma.latitude,
+                    "longitude" to pharma.longitude,
+                    "isOpen24x7" to pharma.isOpen24x7,
+                    "status" to "pending",
+                    "isVerified" to false,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(pendingDocRef, pendingData, SetOptions.merge())
+                addedCount++
+            }
+
+            if (addedCount == 0) {
+                Log.d("GooglePlaces", "Step 3 - All ${pharma.size} salons already exist in Firestore")
+                return
+            }
+
+            batch.commit().await()
+            Log.d("GooglePlaces", "Step 3 - SUCCESS: Saved $addedCount new salons with numeric IDs")
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Step 3 - FAILED: ${e.message}", e)
+        }
+    }
+
 }

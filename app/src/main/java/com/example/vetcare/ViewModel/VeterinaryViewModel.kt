@@ -30,7 +30,7 @@ enum class DistanceFilterOption(val label: String, val radiusKm: Double?) {
     FULL_LIST("Full List", null)
 }
 
-enum class ClinicSortOption(val label: String) {
+enum class SortOption(val label: String) {
     NEAREST_FIRST("Nearest First"),
     HIGHEST_RATED("Highest Rated"),
     MOST_EXPERIENCED("Most Experienced"),
@@ -65,7 +65,7 @@ data class VeterinaryUiState(
     val displayedClinics: List<ClinicWithDistance> = emptyList(),
     val selectedSpecialty: String = "All",
     val selectedDistanceFilter: DistanceFilterOption = DistanceFilterOption.CURRENT_CITY,
-    val selectedSortOption: ClinicSortOption = ClinicSortOption.NEAREST_FIRST,
+    val selectedSortOption: SortOption = SortOption.NEAREST_FIRST,
     val userLocation: UserGeoLocation? = null,
     val fallbackCity: String = "-",
     val locationStatus: LocationStatus = LocationStatus.UNKNOWN,
@@ -327,7 +327,7 @@ class VeterinaryViewModel(
         }
     }
 
-    fun onSortOptionSelect(option: ClinicSortOption) {
+    fun onSortOptionSelect(option: SortOption) {
         _uiState.update { current ->
             val updated = current.copy(selectedSortOption = option)
             updated.copy(
@@ -385,7 +385,7 @@ class VeterinaryViewModel(
         distanceFilter: DistanceFilterOption,
         specialty: String,
         query: String,
-        sortOption: ClinicSortOption
+        sortOption: SortOption
     ): List<ClinicWithDistance> {
         val enriched = clinics.map { clinic ->
             val distKm = DistanceUtils.calculateDistanceKm(
@@ -455,24 +455,24 @@ class VeterinaryViewModel(
 
         // 4. Sorting (works together with active distance & search filters)
         return when (sortOption) {
-            ClinicSortOption.NEAREST_FIRST -> filtered.sortedWith(
+            SortOption.NEAREST_FIRST -> filtered.sortedWith(
                 compareBy<ClinicWithDistance> { it.distanceKm ?: Double.MAX_VALUE }
                     .thenByDescending { it.clinic.parsedRating }
             )
-            ClinicSortOption.HIGHEST_RATED -> filtered.sortedWith(
+            SortOption.HIGHEST_RATED -> filtered.sortedWith(
                 compareByDescending<ClinicWithDistance> { it.clinic.parsedRating }
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
-            ClinicSortOption.MOST_EXPERIENCED -> filtered.sortedWith(
+            SortOption.MOST_EXPERIENCED -> filtered.sortedWith(
                 compareByDescending<ClinicWithDistance> { it.clinic.parsedExperienceNumber }
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
-            ClinicSortOption.LOWEST_FEE -> filtered.sortedWith(
+            SortOption.LOWEST_FEE -> filtered.sortedWith(
                 compareBy<ClinicWithDistance> {
                     if (it.clinic.consultationFee <= 0) 0 else it.clinic.consultationFee
                 }.thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )
-            ClinicSortOption.HIGHEST_FEE -> filtered.sortedWith(
+            SortOption.HIGHEST_FEE -> filtered.sortedWith(
                 compareByDescending<ClinicWithDistance> { it.clinic.consultationFee }
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
             )

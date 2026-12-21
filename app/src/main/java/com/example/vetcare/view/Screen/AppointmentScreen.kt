@@ -36,13 +36,14 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.vetcare.data.DoctorReview
 import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.ui.theme.AppIconBoxBg
+import com.example.vetcare.ui.theme.AppSubGray
 import com.example.vetcare.utils.IntentUtils.openDialer
 import com.example.vetcare.utils.IntentUtils.openGoogleMapsDirections
 
 private val AppTeal = Color(0xFF24A8C2)
 private val AppNavy = Color(0xFF1D3B68)
-private val AppSubGray = Color(0xFF7B8794)
-private val AppIconBoxBg = Color(0xFFEBF1F5)
+
 private val AppDivider = Color(0xFFE8EEF3)
 
 val reviews = listOf(
