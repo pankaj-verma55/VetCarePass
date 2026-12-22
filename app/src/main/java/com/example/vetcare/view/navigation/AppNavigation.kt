@@ -2,7 +2,6 @@ package com.example.vetcare.view.navigation
 
 import android.content.Intent
 import android.os.Build
-import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
@@ -24,7 +23,6 @@ import com.example.vetcare.utils.Screen
 import com.example.vetcare.view.Screen.AddDoctorClinicScreen
 import com.example.vetcare.view.Screen.BoardingService
 import com.example.vetcare.view.Screen.GroomingService
-import com.example.vetcare.view.Screen.PetFoodScreen
 import com.example.vetcare.view.Screen.PharmacyService
 import com.example.vetcare.view.Screen.VeterinaryService
 import androidx.core.net.toUri
@@ -51,6 +49,7 @@ import com.example.vetcare.ViewModel.VeterinaryViewModel
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.view.Screen.ClinicDetailsScreen
 import com.example.vetcare.view.Screen.GroomingDetailsScreen1
+import com.example.vetcare.view.Screen.PetFoodScreen
 
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -65,6 +64,7 @@ fun AppNavigation(
     val groomingViewModel: GroomingViewModel = viewModel()
     val pharmacyViewModel: PharmacyViewModel = viewModel()
     val pharmaUiState by pharmacyViewModel.uiState.collectAsState()
+    val petfoodUiState by petFoodViewModel.uiState.collectAsState()
     val boardingViewModel: BoardingViewModel = viewModel()
     val veterinaryViewModel: VeterinaryViewModel = viewModel()
     NavHost(
@@ -171,7 +171,8 @@ fun AppNavigation(
             val context = LocalContext.current
             PharmacyService(
                 viewModel = pharmacyViewModel,
-                locationLabel = pharmaUiState.userLocation?.city?.ifBlank { "Current Location" } ?: "",
+                locationLabel = pharmaUiState.userLocation?.city?.ifBlank { "Current Location" }
+                    ?: "",
                 onBackClick = { navController.popBackStack() },
                 onViewDetailsClick = { medicineItem ->
                     navController.navigate(Screen.PharmacyIemDetail.createRoute(medicineItem.id))
@@ -240,7 +241,8 @@ fun AppNavigation(
             val context = LocalContext.current
             GroomingService(
                 viewModel = groomingViewModel,
-                locationLabel = uiState.userLocation?.city?.ifBlank { "Current Location" } ?: "", // [ADDED]
+                locationLabel = uiState.userLocation?.city?.ifBlank { "Current Location" }
+                    ?: "", // [ADDED]
                 userLatitude = uiState.userLocation?.latitude ?: 0.0, // [ADDED]
                 userLongitude = uiState.userLocation?.longitude ?: 0.0, // [ADDED]
                 onBackClick = { navController.popBackStack() },
@@ -329,26 +331,29 @@ fun AppNavigation(
         }
 
         composable(route = Screen.FoodService.route) {
+            val homeCity = uiState.activeCityName
+                .ifBlank { uiState.selectedLocation }
+                .ifBlank { "Current Location" }
             PetFoodScreen(
                 onBackClick = { navController.popBackStack() },
-                onBuyNowClick = { foodItem ->
-                    petFoodViewModel.selectProductById(foodItem.id)
+                locationLabel = petfoodUiState.userLocation?.city?.ifBlank { "Current Location" }
+                    ?: homeCity,
+                viewModel = petFoodViewModel,
+                onViewDetailsClick = { foodItem ->
+                    petFoodViewModel.selectShopById(foodItem.id)
                     navController.navigate(Screen.FoodItemDetail.createRoute(foodItem.id))
                 }
             )
         }
-
         composable(
             route = Screen.FoodItemDetail.route,
             arguments = listOf(navArgument("foodId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val foodId = backStackEntry.arguments?.getString("foodId") ?: ""
+            val shopId = backStackEntry.arguments?.getString("foodId").orEmpty()
             FoodDetailsScreen(
-                foodId = foodId,
-                viewModel= petFoodViewModel,
-                onBackClick = {
-                    navController.popBackStack()
-                }
+                shopId = shopId,
+                viewModel = petFoodViewModel,
+                onBackClick = { navController.popBackStack() }
             )
         }
         composable(
@@ -372,17 +377,17 @@ fun AppNavigation(
                         navController.popBackStack()
                     },
                     shop = it
-        //                onOpenCartClick = { /* Navigate to cart */ },
-        //                onRxRequiredPrompt = { item ->
-        //                    Toast.makeText(
-        //                        context,
-        //                        "Please upload a vet prescription first to order ${item.name}",
-        //                        Toast.LENGTH_SHORT
-        //                    ).show()
-        //                },
-        //                onBuyNowClick = { medicine, weightRange, qty, total ->
-        //                    // Navigate to checkout screen
-        //                }
+                    //                onOpenCartClick = { /* Navigate to cart */ },
+                    //                onRxRequiredPrompt = { item ->
+                    //                    Toast.makeText(
+                    //                        context,
+                    //                        "Please upload a vet prescription first to order ${item.name}",
+                    //                        Toast.LENGTH_SHORT
+                    //                    ).show()
+                    //                },
+                    //                onBuyNowClick = { medicine, weightRange, qty, total ->
+                    //                    // Navigate to checkout screen
+                    //                }
                 )
             }
         }

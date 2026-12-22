@@ -488,6 +488,110 @@ class GooglePlacesDiscoverySource(
         }
     }
 
+    override suspend fun searchNearbyPetFood(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double
+    ): Result<List<DiscoverPetFoodShop>> = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) {
+            Log.e("GooglePlaces", "MAPS_API_KEY is blank! Check local.properties and rebuild.")
+            return@withContext Result.success(emptyList())
+        }
+
+        val url = URL("https://places.googleapis.com/v1/places:searchText")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("X-Goog-Api-Key", apiKey)
+            setRequestProperty(
+                "X-Goog-FieldMask",
+                "places.id,places.displayName,places.formattedAddress," +
+                        "places.addressComponents,places.location,places.internationalPhoneNumber," +
+                        "places.rating,places.userRatingCount,places.regularOpeningHours," +
+                        "places.currentOpeningHours.openNow"
+            )
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 10_000
+        }
+
+        try {
+            val body = JSONObject().apply {
+                put("textQuery", "veterinary pharmacy pet medicine store")
+                put("maxResultCount", 20)
+                put("locationBias", JSONObject().apply {
+                    put("circle", JSONObject().apply {
+                        put("center", JSONObject().apply {
+                            put("latitude", latitude)
+                            put("longitude", longitude)
+                        })
+                        put("radius", radiusMeters.coerceIn(1_000.0, 50_000.0))
+                    })
+                })
+            }
+
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+
+            val responseCode = conn.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                Log.e("GooglePlaces", "Pharmacy HTTP $responseCode: $errorBody")
+                return@withContext Result.failure(Exception("Places API ($responseCode): $errorBody"))
+            }
+
+            val root = JSONObject(conn.inputStream.bufferedReader().readText())
+            val places = root.optJSONArray("places") ?: JSONArray()
+            val results = mutableListOf<DiscoverPetFoodShop>()
+
+            for (i in 0 until places.length()) {
+                val p = places.optJSONObject(i) ?: continue
+                val placeId = p.optString("id", "")
+                if (placeId.isBlank()) continue
+
+                val shopName = p.optJSONObject("displayName")?.optString("text", "").orEmpty()
+                if (!isPetPharmacyShop(shopName)) {
+                    Log.d("GooglePlaces", "Skipped non-pet-pharmacy entry: $shopName")
+                    continue
+                }
+
+                val (city, countryCode) = parseLocalityAndCountry(p.optJSONArray("addressComponents"))
+                val loc = p.optJSONObject("location")
+                val currentHours = p.optJSONObject("currentOpeningHours")
+                val openNow = if (currentHours != null && currentHours.has("openNow")) {
+                    currentHours.optBoolean("openNow")
+                } else {
+                    true
+                }
+
+                results.add(
+                    DiscoverPetFoodShop(
+                        placeId = placeId,
+                        shopName = shopName,
+                        fullAddress = p.optString("formattedAddress", ""),
+                        city = city,
+                        countryCode = countryCode,
+                        latitude = loc?.optDouble("latitude") ?: 0.0,
+                        longitude = loc?.optDouble("longitude") ?: 0.0,
+                        phone = p.optString("internationalPhoneNumber", ""),
+                        rating = p.optDouble("rating", 4.5).toString(),
+                        reviewCount = p.optInt("userRatingCount", 0),
+                        openHours = p.optJSONObject("regularOpeningHours")
+                            ?.optJSONArray("weekdayDescriptions")?.optString(0, "").orEmpty(),
+                        isOpenNow = openNow
+                    )
+                )
+            }
+
+            Log.d("GooglePlaces", "Pharmacy - API returned ${results.size} nearby pet pharmacies")
+            Result.success(results)
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Pharmacy network/parsing error: ${e.message}", e)
+            Result.failure(e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun parseLocalityAndCountry(components: JSONArray?): Pair<String, String> {
         if (components == null) return Pair("", "")
         var city = ""

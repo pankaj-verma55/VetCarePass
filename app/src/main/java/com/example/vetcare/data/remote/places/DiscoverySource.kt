@@ -24,4 +24,10 @@ interface DiscoverySource {
         longitude: Double,
         radiusMeters: Double = 20_000.0
     ): Result<List<DiscoveredPharmacyPlaces>>
+
+    suspend fun searchNearbyPetFood(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double = 20_000.0
+    ): Result<List<DiscoverPetFoodShop>>
 }
