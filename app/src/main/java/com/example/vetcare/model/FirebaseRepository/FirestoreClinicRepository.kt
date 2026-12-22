@@ -60,21 +60,6 @@ class FirestoreClinicRepository(
         awaitClose { listener.remove() }
     }
 
-    fun getPetFoodItems(): Flow<Result<List<PetFoodItem>>> = callbackFlow {
-        val listener = db.collection("pet_food") // Match your Firestore collection name
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    trySend(Result.failure(error))
-                    return@addSnapshotListener
-                }
-                val items = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(PetFoodItem::class.java)?.copy(id = doc.id)
-                } ?: emptyList()
-                trySend(Result.success(items))
-            }
-        awaitClose { listener.remove() }
-    }
-
     fun getPharmacyItems(): Flow<Result<List<PharmacyItem>>> = callbackFlow {
         val listener = db.collection("pharmacy_items")
             .addSnapshotListener { snapshot, error ->
@@ -565,6 +550,169 @@ class FirestoreClinicRepository(
         } catch (e: Exception) {
             Log.e("GooglePlaces", "Step 3 - FAILED: ${e.message}", e)
         }
+    }
+
+    suspend fun saveDiscoveredPetShop(food: List<PetFoodItem>) {
+        if (food.isEmpty()) {
+            Log.w("GooglePlaces", "Step 3 - Aborted: salons list is empty")
+            return
+        }
+
+        val petFoodCollection = db.collection("pet_food")
+        val pendingCollection = db.collection("pending_partners")
+
+        try {
+            // 1. Check both collections to avoid duplicates & ID collisions
+            val existingPetFood = petFoodCollection.get().await()
+            val existingPending = pendingCollection.get().await()
+
+            val existingPlaceIds = existingPetFood.documents
+                .mapNotNull { it.getString("placeId")?.takeIf(String::isNotBlank) }
+                .toSet()
+
+            val maxPetFoodId = existingPetFood.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            val maxPendingId = existingPending.documents.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0
+            var nextId = maxOf(maxPetFoodId, maxPendingId)
+
+            val batch = db.batch()
+            var addedCount = 0
+
+            food.forEach { food ->
+                val placeId = food.placeId.ifBlank { food.id }
+                if (placeId.isBlank()) return@forEach
+
+                // Skip if this Google Place is already saved (prevents duplicate 13, 14, ... on re-sync)
+                if (placeId in existingPlaceIds) {
+                    return@forEach
+                }
+
+                // 2. Assign the next sequential numeric ID: "1", "2", "3", "4", "5"...
+                nextId += 1
+                val numericId = nextId.toString()
+
+                val foodDocRef = petFoodCollection.document(numericId)
+                val petFoodData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId, // Keep Google placeId inside the document for photos/reviews
+                    "pharmaName" to food.name,
+                    "name" to food.name,
+//                    "category" to food.category,
+                    "servicesSummary" to food.availabilitySummary,
+                    "address" to food.displayAddress,
+                    "location" to food.displayAddress,
+                    "city" to food.city,
+                    "phone" to food.phone,
+                    "rating" to food.rating,
+                    "reviewCount" to food.reviewCount,
+                    "latitude" to food.latitude,
+                    "longitude" to food.longitude,
+                    "isOpen" to food.isOpen,
+                    "isVerified" to false,
+                    "isActive" to true,
+                    "dataSource" to "google_places"
+                )
+                batch.set(foodDocRef, petFoodData, SetOptions.merge())
+
+                val pendingDocRef = pendingCollection.document(numericId)
+                val pendingData = hashMapOf(
+                    "id" to numericId,
+                    "placeId" to placeId,
+                    "partnerType" to "pharmacy",
+                    "targetCollection" to "pharmacy_items",
+                    "businessName" to food.name,
+                    "name" to food.name,
+//                    "category" to food.category,
+                    "servicesSummary" to food.availabilitySummary,
+                    "address" to food.displayAddress,
+                    "city" to food.city,
+                    "phone" to food.phone,
+                    "rating" to food.rating,
+                    "reviewCount" to food.reviewCount,
+                    "latitude" to food.latitude,
+                    "longitude" to food.longitude,
+                    "status" to "pending",
+                    "isVerified" to false,
+                    "dataSource" to "google_places",
+                    "createdAt" to System.currentTimeMillis()
+                )
+                batch.set(pendingDocRef, pendingData, SetOptions.merge())
+                addedCount++
+            }
+
+            if (addedCount == 0) {
+                Log.d("GooglePlaces", "Step 3 - All ${food.size} salons already exist in Firestore")
+                return
+            }
+
+            batch.commit().await()
+            Log.d("GooglePlaces", "Step 3 - SUCCESS: Saved $addedCount new salons with numeric IDs")
+        } catch (e: Exception) {
+            Log.e("GooglePlaces", "Step 3 - FAILED: ${e.message}", e)
+        }
+    }
+    fun getPetFoodShops() : Flow<Result<List<PetFoodItem>>> = callbackFlow {
+        val listener = db.collection("pet_food")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+
+                val shops = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        val rawRating = doc.get("rating")
+                        val ratingString = when (rawRating) {
+                            is Number -> rawRating.toDouble().toString()
+                            is String -> rawRating.trim().ifBlank { "0.0" }
+                            else -> "0.0"
+                        }
+
+                        val rawDistance = doc.get("distanceKm")
+                        val distanceKm = when (rawDistance) {
+                            is Number -> rawDistance.toDouble()
+                            is String -> rawDistance.trim().toDoubleOrNull() ?: 0.0
+                            else -> 0.0
+                        }
+
+                        val rawReviewCount = doc.get("reviewCount")
+                        val reviewCount = when (rawReviewCount) {
+                            is Number -> rawReviewCount.toInt()
+                            is String -> rawReviewCount.trim().toIntOrNull() ?: 0
+                            else -> 0
+                        }
+
+                        PetFoodItem(
+                            id = doc.id,
+                            placeId = doc.getString("placeId").orEmpty(),
+                            name = doc.getString("name")
+                                ?: doc.getString("petFoodShopName").orEmpty(),
+                            address = doc.getString("address")
+                                ?: doc.getString("location").orEmpty(),
+                            city = doc.getString("city").orEmpty(),
+                            phone = doc.getString("phone").orEmpty(),
+                            imageUrl = doc.getString("imageUrl").orEmpty(),
+                            rating = ratingString,
+                            reviewCount = reviewCount,
+                            distanceKm = distanceKm,
+                            isOpen = doc.getBoolean("isOpen") ?: true,
+                            timings = doc.getString("timings").orEmpty(),
+                            isVerified = doc.getBoolean("isVerified") ?: false,
+                            hasHomeDelivery = doc.getBoolean("hasHomeDelivery") ?: true,
+                            isActive = doc.getBoolean("isActive") ?: true,
+                            availabilitySummary = doc.getString("availabilitySummary")
+                                ?: doc.getString("servicesSummary").orEmpty(),
+                            latitude = doc.getDouble("latitude") ?: 0.0,
+                            longitude = doc.getDouble("longitude") ?: 0.0
+                        )
+                    } catch (e: Exception) {
+                        Log.e("FirestoreRepo", "Skipping malformed pharmacy doc ${doc.id}: ${e.message}")
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(Result.success(shops))
+            }
+        awaitClose { listener.remove() }
     }
 
 }
