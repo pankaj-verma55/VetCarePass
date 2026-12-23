@@ -338,7 +338,7 @@ fun VerificationBadge(
             1.dp,
             if (isVerified) Color(0xFF16A34A) else Color(0xFFCBD5E1)
         ),
-        modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
+        modifier = Modifier.clickable { onClick?.invoke() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),

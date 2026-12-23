@@ -330,7 +330,11 @@ class PharmacyViewModel(
             PharmacyWithDistance(
                 pharmacy = shop,
                 distanceKm = distKm,
-                formattedDistance = DistanceUtils.formatDistanceKm(distKm, "${shop.distanceKm} KM"),
+                formattedDistance = DistanceUtils.formatDistanceKm(
+                    distKm,
+                    if (shop.distanceKm > 0.0) "${shop.distanceKm} KM" else ""
+                ),
+//                formattedDistance = DistanceUtils.formatDistanceKm(distKm, "${shop.distanceKm} KM"),
                 isVerified = shop.isVerified,
                 isOpen = shop.isOpen
             )
@@ -354,7 +358,7 @@ class PharmacyViewModel(
 
             val matchesAttribute = when (attributeFilter) {
                 "All" -> true
-                "Verified Only" -> shop.isVerified
+                "Verified" -> shop.isVerified
                 "Home Delivery" -> shop.hasHomeDelivery
                 "24/7 Open" -> shop.isOpen24x7
                 "Vet Approved" -> shop.isVetApproved

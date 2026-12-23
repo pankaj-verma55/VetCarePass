@@ -442,7 +442,7 @@ class FirestoreClinicRepository(
                             isOpen24x7 = doc.getBoolean("isOpen24x7") ?: false,
                             timings = doc.getString("timings").orEmpty(),
                             isVerified = doc.getBoolean("isVerified") ?: false,
-                            hasHomeDelivery = doc.getBoolean("hasHomeDelivery") ?: true,
+                            hasHomeDelivery = doc.getBoolean("hasHomeDelivery") ?: false,
                             isVetApproved = doc.getBoolean("isVetApproved") ?: false,
                             isActive = doc.getBoolean("isActive") ?: true,
                             availabilitySummary = doc.getString("availabilitySummary")
