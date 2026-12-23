@@ -336,10 +336,21 @@ class GroomingViewModel(
             }
 
             // 2. Grooming Service Category Filter (replaces medical specialty)
-            val matchesCategory = category.equals("All", ignoreCase = true) ||
-                    g.category.equals(category, ignoreCase = true) ||
-                    g.displayServices.contains(category, ignoreCase = true) ||
-                    (category == "Home Service" && g.hasHomeService)
+//            val matchesCategory = when {
+//                category.equals("All", ignoreCase = true) -> true
+//                category.equals("Verified", ignoreCase = true) -> g.isVerified
+//                else -> g.category.equals(category, ignoreCase = true) ||
+//                            g.displayServices.contains(category, ignoreCase = true) ||
+//                            (category == "Home Service" && g.hasHomeService)
+//            }
+            val matchesCategory = when {
+                category.equals("All", ignoreCase = true) -> true
+                category.equals("Verified", ignoreCase = true) -> item.isVerified
+                category.equals("Home Service", ignoreCase = true) ->
+                    g.hasHomeService || g.category.equals("Home Service", ignoreCase = true)
+                else -> g.category.equals(category, ignoreCase = true) ||
+                        g.displayServices.contains(category, ignoreCase = true)
+            }
 
             // 3. Search Query (Salon name, Grooming service, City, Area, Address)
             val trimmedQuery = query.trim()
@@ -458,7 +469,16 @@ class GroomingViewModel(
         _uiState.update { current ->
             current.copy(
                 searchQuery = query,
-                filteredSalons = applyFilters(current.allSalons, query, current.selectedCategory)
+                filteredSalons = applyFilters(current.allSalons, query, current.selectedCategory),
+                displayedGrooming = computeDisplayedListGrooming(
+                    grooming = current.allActiveGrooming,
+                    userLoc = current.userLocation,
+                    fallbackCity = current.activeCityName,
+                    distanceFilter = current.selectedDistanceGroomingFilter,
+                    category = current.selectedCategory,
+                    query = query,
+                    sortOption = current.selectedSortOption
+                )
             )
         }
     }
@@ -467,7 +487,16 @@ class GroomingViewModel(
         _uiState.update { current ->
             current.copy(
                 selectedCategory = category,
-                filteredSalons = applyFilters(current.allSalons, current.searchQuery, category)
+                filteredSalons = applyFilters(current.allSalons, current.searchQuery, category),
+                displayedGrooming = computeDisplayedListGrooming(
+                    grooming = current.allActiveGrooming,
+                    userLoc = current.userLocation,
+                    fallbackCity = current.activeCityName,
+                    distanceFilter = current.selectedDistanceGroomingFilter,
+                    category = category,
+                    query = current.searchQuery,
+                    sortOption = current.selectedSortOption
+                )
             )
         }
     }
@@ -482,9 +511,11 @@ class GroomingViewModel(
         list: List<GroomingSalonItem>, query: String, category: String
     ): List<GroomingSalonItem> {
         return list.filter { item ->
-            val matchesCategory = when (category) {
-                "All" -> true
-                "Home Service" -> item.hasHomeService || item.category.equals("Home Service", ignoreCase = true)
+            val matchesCategory = when {
+                category.equals("All", ignoreCase = true) -> true
+                category.equals("Verified", ignoreCase = true) -> item.isVerified
+                category.equals("Home Service", ignoreCase = true) ->
+                    item.hasHomeService || item.category.equals("Home Service", ignoreCase = true)
                 else -> item.category.equals(category, ignoreCase = true) ||
                         item.displayServices.contains(category, ignoreCase = true)
             }

@@ -145,17 +145,6 @@ fun GroomingSalonCard(
                             )
                         }
                     }
-
-                    // Row 3: Address
-                    if (salon.address.isNotBlank()) {
-                        Text(
-                            text = salon.address,
-                            fontSize = 11.sp,
-                            color = Color(0xFF64748B),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
 

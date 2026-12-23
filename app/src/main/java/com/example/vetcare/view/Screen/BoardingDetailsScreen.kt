@@ -53,6 +53,7 @@ fun BoardingDetailsScreen(
     onBackClick: () -> Unit,
     onShareClick: (BoardingFacilityItem) -> Unit = {}
 ) {
+    var isSafetyExpanded by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showEditStayDialog by remember { mutableStateOf(false) }
@@ -548,87 +549,107 @@ fun BoardingDetailsScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Timings & Location",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A)
-                        )
-
                         Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isSafetyExpanded = !isSafetyExpanded },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = Color(0xFF0F766E),
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .padding(top = 2.dp)
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "Monday - Sunday • 24/7 Care",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF0F172A)
-                                )
-                                Text(
-                                    text = if (facility.isAvailable) "Currently Open • Available for Boarding" else "Currently Full",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (facility.isAvailable) Color(0xFF15803D) else Color(0xFFB91C1C)
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.clickable {
-                                val target = listOf(facility.name, facility.location)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(", ")
-                                IntentUtils.openGoogleMapsDirections(context, target)
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = Color(0xFF0F172A),
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .padding(top = 2.dp)
-                            )
                             Text(
-                                text = facility.location,
-                                fontSize = 12.sp,
-                                color = Color(0xFF334155),
-                                lineHeight = 18.sp
+                                "Timings & Location",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkBlue
+                            )
+                            Icon(
+                                imageVector = if (isSafetyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = Color(0xFF475569)
                             )
                         }
+                        AnimatedVisibility(visible = isSafetyExpanded) {
+                            Column {
 
-                        if (facility.phone.isNotBlank()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.clickable {
-                                    IntentUtils.openDialer(context, facility.phone)
+
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0F766E),
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .padding(top = 2.dp)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = "Monday - Sunday • 24/7 Care",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                        Text(
+                                            text = if (facility.isAvailable) "Currently Open • Available for Boarding" else "Currently Full",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (facility.isAvailable) Color(0xFF15803D) else Color(
+                                                0xFFB91C1C
+                                            )
+                                        )
+                                    }
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Call,
-                                    contentDescription = null,
-                                    tint = Color(0xFF0F766E),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = facility.phone,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF0F172A)
-                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.clickable {
+                                        val target = listOf(facility.name, facility.location)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(", ")
+                                        IntentUtils.openGoogleMapsDirections(context, target)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0F172A),
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .padding(top = 2.dp)
+                                    )
+                                    Text(
+                                        text = facility.location,
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF334155),
+                                        lineHeight = 18.sp
+                                    )
+                                }
+
+                                if (facility.phone.isNotBlank()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.clickable {
+                                            IntentUtils.openDialer(context, facility.phone)
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Call,
+                                            contentDescription = null,
+                                            tint = Color(0xFF0F766E),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = facility.phone,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

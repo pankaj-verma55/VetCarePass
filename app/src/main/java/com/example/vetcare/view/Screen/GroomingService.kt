@@ -79,7 +79,7 @@ fun GroomingService(
     }
 
     val radiusOptions = listOf("Within 1 KM", "Within 3 KM", "Within 5 KM", "Within 10 KM", "Current City", "Full List")
-    val categories = listOf("All", "Full Grooming", "Bath & Brush", "Nail Trim", "Home Service")
+    val categories = listOf("All", "Verified", "Full Grooming", "Bath & Brush", "Nail Trim", "Home Service")
     val sortOptions = listOf("Nearest First", "Top Rated", "Lowest Price")
 
     var selectedRadius by remember { mutableStateOf("Current City") }
@@ -219,36 +219,36 @@ fun GroomingService(
             )
 
             // 2. Service Mode & Pet Size Selector Banner
-            Surface(
-                onClick = { showPreferenceDialog = true },
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFD9F2EC),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "${uiState.serviceMode} • ${uiState.petTypeAndSize}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F172A),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = "Change Service Mode or Pet Size",
-                        tint = Color(0xFF0F766E),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+//            Surface(
+//                onClick = { showPreferenceDialog = true },
+//                shape = RoundedCornerShape(12.dp),
+//                color = Color(0xFFD9F2EC),
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .padding(horizontal = 12.dp, vertical = 2.dp)
+//            ) {
+//                Row(
+//                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+//                    verticalAlignment = Alignment.CenterVertically,
+//                    horizontalArrangement = Arrangement.SpaceBetween
+//                ) {
+//                    Text(
+//                        text = "${uiState.serviceMode} • ${uiState.petTypeAndSize}",
+//                        fontSize = 12.sp,
+//                        fontWeight = FontWeight.SemiBold,
+//                        color = Color(0xFF0F172A),
+//                        maxLines = 1,
+//                        overflow = TextOverflow.Ellipsis,
+//                        modifier = Modifier.weight(1f)
+//                    )
+//                    Icon(
+//                        imageVector = Icons.Default.Tune,
+//                        contentDescription = "Change Service Mode or Pet Size",
+//                        tint = Color(0xFF0F766E),
+//                        modifier = Modifier.size(18.dp)
+//                    )
+//                }
+//            }
 
             // 3. Distance Radius Filter Chips (Within 1 KM, Within 3 KM, Within 5 KM, Within 10 KM)
             LazyRow(

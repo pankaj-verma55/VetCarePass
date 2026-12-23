@@ -152,6 +152,7 @@ class FirestoreClinicRepository(
                     "isOpen" to boarding.isOpen,
                     "isVerified" to false,
                     "isActive" to true,
+                    "homeServiceAvailable" to boarding.homeServiceAvailable,
                     "dataSource" to "google_places",
                     "createdAt" to System.currentTimeMillis()
                 )
@@ -178,6 +179,7 @@ class FirestoreClinicRepository(
                     "openHours" to boarding.openHours,
                     "status" to "pending",
                     "isVerified" to false,
+                    "homeServiceAvailable" to boarding.homeServiceAvailable,
                     "dataSource" to "google_places",
                     "createdAt" to System.currentTimeMillis()
                 )
@@ -205,7 +207,13 @@ class FirestoreClinicRepository(
                     return@addSnapshotListener
                 }
                 val salons = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(GroomingSalonItem::class.java)?.copy(id = doc.id)
+                    doc.toObject(GroomingSalonItem::class.java)?.copy(
+                        id = doc.id,
+                        isVerified = doc.getBoolean("isVerified") ?: false,
+                        isOpen = doc.getBoolean("isOpen") ?: true,
+                        isActive = doc.getBoolean("isActive") ?: true,
+                        homeServiceAvailable = doc.getBoolean("homeServiceAvailable") ?: false
+                    )
                 } ?: emptyList()
                 trySend(Result.success(salons))
             }
@@ -269,6 +277,7 @@ class FirestoreClinicRepository(
                     "openHours" to salon.effectiveOpenHours,
                     "isOpen" to salon.isOpen,
                     "isVerified" to false,
+                    "homeServiceAvailable" to salon.homeServiceAvailable,
                     "isActive" to true,
                     "dataSource" to "google_places"
                 )
@@ -294,6 +303,7 @@ class FirestoreClinicRepository(
                     "openHours" to salon.effectiveOpenHours,
                     "status" to "pending",
                     "isVerified" to false,
+                    "homeServiceAvailable" to salon.homeServiceAvailable,
                     "dataSource" to "google_places",
                     "createdAt" to System.currentTimeMillis()
                 )

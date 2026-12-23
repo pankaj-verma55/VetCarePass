@@ -83,7 +83,7 @@ fun VeterinaryService(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val specialties = listOf("All", "General Vet", "Vaccination", "Surgery", "Dental")
+    val specialties = listOf("All", "Verified", "General Vet", "Vaccination", "Surgery", "Dental")
     var showSortMenu by remember { mutableStateOf(false) }
 
     var verificationDialogClinic by remember { mutableStateOf<FirestoreClinicItem?>(null) }

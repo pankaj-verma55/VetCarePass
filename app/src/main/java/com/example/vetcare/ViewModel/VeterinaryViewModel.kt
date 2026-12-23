@@ -428,11 +428,14 @@ class VeterinaryViewModel(
                 }
             }
 
-            // 2. Specialty Filter
-            val matchesSpecialty = specialty.equals("All", ignoreCase = true) ||
-                    c.specialty.contains(specialty, ignoreCase = true) ||
-                    c.specialties.any { it.contains(specialty, ignoreCase = true) } ||
-                    c.doctors.any { it.isActive && it.specialty.contains(specialty, ignoreCase = true) }
+            // 2. Specialty & Verified Filter
+            val matchesSpecialty = when {
+                specialty.equals("All", ignoreCase = true) -> true
+                specialty.equals("Verified", ignoreCase = true) -> c.isVerified
+                else -> c.specialty.contains(specialty, ignoreCase = true) ||
+                        c.specialties.any { it.contains(specialty, ignoreCase = true) } ||
+                        c.doctors.any { it.isActive && it.specialty.contains(specialty, ignoreCase = true) }
+            }
 
             // 3. Search Query (Clinic name, Doctor name, Specialty, City, Area/Locality)
             val trimmedQuery = query.trim()

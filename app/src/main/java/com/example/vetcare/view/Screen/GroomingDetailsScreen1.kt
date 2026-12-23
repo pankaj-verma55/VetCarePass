@@ -3,6 +3,7 @@ package com.example.vetcare.view.Screen
 import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ fun GroomingDetailsScreen1(
     formattedDistance: String = salon.distance,
     onBackClick: () -> Unit
 ) {
+    var isSafetyExpanded by remember { mutableStateOf(true) }
     val context = LocalContext.current
     var resolvedImages by remember(salon.id, salon.galleryImages) {
         mutableStateOf(salon.galleryImages)
@@ -116,7 +118,8 @@ fun GroomingDetailsScreen1(
             "CLOSED_TEMPORARILY" -> "Temporarily Closed"
             else -> buildString {
                 append(if (isSalonOpen) "Currently Open" else "Currently Closed")
-                val nextTime = if (isSalonOpen) liveDetails.nextCloseText else liveDetails.nextOpenText
+                val nextTime =
+                    if (isSalonOpen) liveDetails.nextCloseText else liveDetails.nextOpenText
                 if (nextTime.isNotBlank()) append(" • $nextTime")
                 if (totalOpenDays > 0) append(" • Open $totalOpenDays days/week")
             }
@@ -166,7 +169,12 @@ fun GroomingDetailsScreen1(
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shareText)
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share Grooming Salon"))
+                        context.startActivity(
+                            Intent.createChooser(
+                                sendIntent,
+                                "Share Grooming Salon"
+                            )
+                        )
                     },
                     modifier = Modifier.size(36.dp)
                 ) {
@@ -352,7 +360,9 @@ fun GroomingDetailsScreen1(
                                     text = if (salon.isVerified) "Verified" else "Not Verified",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (salon.isVerified) Color(0xFF15803D) else Color(0xFF64748B)
+                                    color = if (salon.isVerified) Color(0xFF15803D) else Color(
+                                        0xFF64748B
+                                    )
                                 )
                             }
                         }
@@ -364,27 +374,27 @@ fun GroomingDetailsScreen1(
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF0F766E)
                     )
-                    // [MODIFIED] Guard with if (salon.displayAddress.isNotBlank()) so empty address doesn't show a stray pin
-                    if (salon.displayAddress.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = Color(0xFF64748B),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = salon.displayAddress,
-                                fontSize = 12.sp,
-                                color = Color(0xFF64748B),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+//                    // [MODIFIED] Guard with if (salon.displayAddress.isNotBlank()) so empty address doesn't show a stray pin
+//                    if (salon.displayAddress.isNotBlank()) {
+//                        Row(
+//                            verticalAlignment = Alignment.CenterVertically,
+//                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+//                        ) {
+//                            Icon(
+//                                imageVector = Icons.Default.LocationOn,
+//                                contentDescription = null,
+//                                tint = Color(0xFF64748B),
+//                                modifier = Modifier.size(13.dp)
+//                            )
+//                            Text(
+//                                text = salon.displayAddress,
+//                                fontSize = 12.sp,
+//                                color = Color(0xFF64748B),
+//                                maxLines = 1,
+//                                overflow = TextOverflow.Ellipsis
+//                            )
+//                        }
+//                    }
 
                     // Metrics Strip: Rating | Distance | Starting Price
                     Row(
@@ -482,87 +492,108 @@ fun GroomingDetailsScreen1(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Timings & Location",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkBlue
-                    )
-
                     Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isSafetyExpanded = !isSafetyExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = Color(0xFF0F766E),
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            "Timings & Location",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkBlue
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "${salon.openDays} • ${salon.effectiveOpenHours}",
-                                fontSize = 12.sp,
-                                color = Color(0xFF1E293B),
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = statusLine,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (!isPermanentlyOrTempClosed && isSalonOpen) green else red
-                            )
-                            if (liveDetails.weekdaySchedule.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                liveDetails.weekdaySchedule.forEach { dayLine ->
+                        Icon(
+                            imageVector = if (isSafetyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = Color(0xFF475569)
+                        )
+                    }
+                    AnimatedVisibility(visible = isSafetyExpanded) {
+                        Column(
+                            modifier = Modifier.padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    tint = Color(0xFF0F766E),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
-                                        text = dayLine,
+                                        text = "${salon.openDays} • ${salon.effectiveOpenHours}",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF1E293B),
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = statusLine,
                                         fontSize = 11.sp,
-                                        color = Color(0xFF475569)
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (!isPermanentlyOrTempClosed && isSalonOpen) green else red
+                                    )
+                                    if (liveDetails.weekdaySchedule.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        liveDetails.weekdaySchedule.forEach { dayLine ->
+                                            Text(
+                                                text = dayLine,
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF475569)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // [MODIFIED] Uses salon.displayAddress
+                            if (salon.displayAddress.isNotBlank()) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = DarkBlue,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = salon.displayAddress,
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF475569),
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
-                        }
-                    }
 
-                    // [MODIFIED] Uses salon.displayAddress
-                    if (salon.displayAddress.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = DarkBlue,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = salon.displayAddress,
-                                fontSize = 12.sp,
-                                color = Color(0xFF475569),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
+                            if (salon.phone.isNotBlank()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Phone,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0F766E),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = salon.phone,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF1E293B)
+                                    )
+                                }
+                            }
 
-                    if (salon.phone.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Phone,
-                                contentDescription = null,
-                                tint = Color(0xFF0F766E),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = salon.phone,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1E293B)
-                            )
                         }
                     }
                 }
@@ -575,10 +606,16 @@ fun GroomingDetailsScreen1(
 
             // 5. Optional Grooming Services & Facilities Chips
             if (salon.servicesProvided.isNotEmpty()) {
-                GroomingDetailChipsCard(title = "Grooming Services Offered", items = salon.servicesProvided)
+                GroomingDetailChipsCard(
+                    title = "Grooming Services Offered",
+                    items = salon.servicesProvided
+                )
             }
             if (salon.facilitiesAvailable.isNotEmpty()) {
-                GroomingDetailChipsCard(title = "Studio Facilities", items = salon.facilitiesAvailable)
+                GroomingDetailChipsCard(
+                    title = "Studio Facilities",
+                    items = salon.facilitiesAvailable
+                )
             }
 
             // 6. Live Google Maps Customer Reviews (Total Count + Top 3 Reviews)
@@ -605,9 +642,15 @@ fun GroomingDetailsScreen1(
                                 color = DarkBlue
                             )
                             if (liveDetails.averageRating.isNotBlank()) {
-                                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFF59E0B)
+                                ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(
+                                            horizontal = 7.dp,
+                                            vertical = 3.dp
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {

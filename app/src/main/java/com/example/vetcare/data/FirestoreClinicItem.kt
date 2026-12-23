@@ -38,6 +38,7 @@ data class FirestoreClinicItem(
     val doctorName: String = "",
     val specialty: String = "Veterinary Clinic",
     val address: String = "",
+    val location: String = "",
     val city: String = "",
     val area: String = "",
     val phone: String = "",
@@ -122,6 +123,10 @@ data class FirestoreClinicItem(
     @get:Exclude
     val parsedRating: Double
         get() = rating.toDoubleOrNull() ?: 0.0
+
+    @get:Exclude
+    val displayAddress: String
+        get() = address.ifBlank { location }
 
     @get:Exclude
     val effectiveOpenHours: String

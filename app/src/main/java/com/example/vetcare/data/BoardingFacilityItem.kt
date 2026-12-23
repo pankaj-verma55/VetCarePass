@@ -18,7 +18,7 @@ data class BoardingFacilityItem(
     val reviewCount: Int = 0,
     val address: String = "",
     val area: String = "",
-    val distance: String = "-- km",
+    var distance: String = "-- km",
     val latitude: Double = 0.0,
     val servicesProvided: List<String> = emptyList(),
     val servicesSummary: String = "day care, dog boarding, cat boarding",
@@ -31,6 +31,8 @@ data class BoardingFacilityItem(
     var isVerified: Boolean = true,
     @get:PropertyName("isActive")
     var isActive: Boolean = true,
+    @get:PropertyName("homeServiceAvailable")
+    var homeServiceAvailable: Boolean = false,
     val phone: String = "",
     val imageUrl: String = "",
     val hotelImageUrl: String = "",
@@ -44,6 +46,9 @@ data class BoardingFacilityItem(
     val hasValidCoordinates: Boolean
         get() = latitude != 0.0 && longitude != 0.0
 
+    @get:Exclude
+    val hasHomeService: Boolean
+        get() = homeServiceAvailable
     @get:Exclude
     val displayServices: String
         get() = servicesSummary.ifBlank {

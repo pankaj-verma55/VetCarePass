@@ -8,7 +8,7 @@ data class GroomingSalonItem(
     val packagePricesMedium: Map<String, Int> = emptyMap(), // e.g., mapOf("Bath & Brush" to 899, "Full Grooming" to 1199, "Spa & Haircut" to 1499)
     val location: String = "",
     val category: String = "Full Grooming",
-    val supportsHomeService: Boolean = true,
+//    val supportsHomeService: Boolean = true,
     val basePriceMedium: Int = 1199,
     val slotsAvailableToday: Boolean = true,
     val prepHighlights: List<String> = emptyList(),
@@ -37,9 +37,10 @@ data class GroomingSalonItem(
     @get:PropertyName("isOpen") val isOpen: Boolean = false,
     @get:PropertyName("isVerified") val isVerified: Boolean = false,
     @get:PropertyName("isActive") val isActive: Boolean = true,
-    val homeServiceAvailable: Boolean = true,
-    val openDays: String = "Monday - Saturday",
-    val openHours: String = "09:30 AM - 07:30 PM",
+    @get:PropertyName("homeServiceAvailable")
+    val homeServiceAvailable: Boolean = false,
+    val openDays: String = "--",
+    val openHours: String = "--",
     val about: String = "",
     val dataSource: String = "admin",
 
@@ -92,7 +93,7 @@ data class GroomingSalonItem(
 
     @get:Exclude
     val hasHomeService: Boolean
-        get() = homeServiceAvailable || supportsHomeService
+        get() = homeServiceAvailable
 
     @get:Exclude
     val effectiveStartingPrice: Int

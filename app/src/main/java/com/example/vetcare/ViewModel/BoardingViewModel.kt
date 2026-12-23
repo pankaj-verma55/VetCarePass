@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.text.equals
 
 data class BoardingWithDistance(
     val boarding: BoardingFacilityItem,
@@ -238,6 +239,7 @@ class BoardingViewModel(
         val userLoc = state.userLocation
         val fallbackCity = state.activeCityName.trim()
         val trimmedQuery = state.searchQuery.trim()
+        val selectedCategory = state.selectedCategory
 
         val enriched = state.allFacilities.map { item ->
             val distKm = DistanceUtils.calculateDistanceKm(
@@ -276,9 +278,13 @@ class BoardingViewModel(
                 }
             }
 
-            val matchesCategory = state.selectedCategory.equals("All", ignoreCase = true) ||
-                    b.category.equals(state.selectedCategory, ignoreCase = true) ||
-                    b.amenities.contains(state.selectedCategory, ignoreCase = true)
+            val matchesCategory = when {
+                selectedCategory.equals("All", ignoreCase = true) -> true
+                selectedCategory.equals("Verified", ignoreCase = true) -> b.isVerified
+
+                else -> b.category.equals(selectedCategory, ignoreCase = true) ||
+                        b.amenities.contains(selectedCategory, ignoreCase = true)
+            }
 
             val matchesQuery = trimmedQuery.isBlank() ||
                     b.name.contains(trimmedQuery, ignoreCase = true) ||

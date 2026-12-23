@@ -1,7 +1,9 @@
 package com.example.vetcare.view.Screen
 
+import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,6 +65,7 @@ fun ClinicDetailsScreen(
     var resolvedImages by remember(clinic.id, clinic.galleryImages) {
         mutableStateOf(clinic.galleryImages)
     }
+    var isSafetyExpanded by remember { mutableStateOf(true) }
     var verificationDialogClinic by remember { mutableStateOf<FirestoreClinicItem?>(null) }
 
     // 1. Single source of truth for both live timings and reviews
@@ -174,6 +177,29 @@ fun ClinicDetailsScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                IconButton(
+                    onClick = {
+                        val shareText = buildString {
+                            append("Check out ${clinic.displayClinicName} on VetCare Pass")
+                            // [MODIFIED] Use displayAddress so Google Places & Firestore addresses both share cleanly
+                            if (clinic.displayAddress.isNotBlank()) append("\nAddress: ${clinic.displayAddress}")
+                            if (clinic.phone.isNotBlank()) append("\nPhone: ${clinic.phone}")
+                        }
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Share Grooming Salon"))
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share",
+                        tint = DarkBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         },
         bottomBar = {
@@ -449,30 +475,51 @@ fun ClinicDetailsScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Timings & Location",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkBlue
-                    )
-
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isSafetyExpanded = !isSafetyExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = Color(0xFF0F766E),
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            "Timings & Location",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkBlue
                         )
-                        Column {
-                            Text(
-                                text = "${clinic.openDays} • ${clinic.effectiveOpenHours}",
-                                fontSize = 12.sp,
-                                color = Color(0xFF1E293B),
-                                fontWeight = FontWeight.Medium
+                        Icon(
+                            imageVector = if (isSafetyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = Color(0xFF475569)
+                        )
+                    }
+                    AnimatedVisibility(visible = isSafetyExpanded) {
+                        Column(
+                            modifier = Modifier.padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFF0F766E),
+                                modifier = Modifier
+                                    .padding(top = 10.dp)
+                                    .align(Alignment.Top)
+                                    .size(16.dp)
                             )
+                            Column {
+                                Text(
+                                    text = "${clinic.openDays} • ${clinic.effectiveOpenHours}",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF1E293B),
+                                    fontWeight = FontWeight.Medium
+                                )
 //                            Text(
 //                                text = { if (clinic.isOpen) "Currently Open" else "Currently Closed" },"${clinic.openDays.utf8Size()}",
 //                                fontSize = 11.sp,
@@ -489,77 +536,79 @@ fun ClinicDetailsScreen(
 //                                )
 //
 //                            }
-                            //                                ........
-                            val isPermanentlyOrTempClosed =
-                                liveDetails.businessStatus == "CLOSED_PERMANENTLY" ||
-                                        liveDetails.businessStatus == "CLOSED_TEMPORARILY"
+                                //                                ........
+                                val isPermanentlyOrTempClosed =
+                                    liveDetails.businessStatus == "CLOSED_PERMANENTLY" ||
+                                            liveDetails.businessStatus == "CLOSED_TEMPORARILY"
 
-                            Text(
-                                text = statusLine,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (!isPermanentlyOrTempClosed && isClinicOpen) green else red
-                            )
+                                Text(
+                                    text = statusLine,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (!isPermanentlyOrTempClosed && isClinicOpen) green else red
+                                )
 
-                            if (liveDetails.weekdaySchedule.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    liveDetails.weekdaySchedule.forEach { dayLine ->
-                                        Text(
-                                            text = dayLine,
-                                            fontSize = 11.sp,
-                                            color = Color(0xFF475569)
-                                        )
+                                if (liveDetails.weekdaySchedule.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        liveDetails.weekdaySchedule.forEach { dayLine ->
+                                            Text(
+                                                text = dayLine,
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF475569)
+                                            )
+                                        }
                                     }
                                 }
-                            }
 //                                Text(
 //                                    text = "totalOpenDays.toString()",
 //                                    fontSize = 11.sp,
 //                                    color = red
 //                                )
+                            }
                         }
-                    }
 
-                    if (clinic.address.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = DarkBlue,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = clinic.address,
-                                fontSize = 12.sp,
-                                color = Color(0xFF475569),
-                                modifier = Modifier.weight(1f)
-                            )
+                        if (clinic.address.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = DarkBlue,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = clinic.address,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF475569),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
-                    }
 
-                    if (clinic.phone.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Phone,
-                                contentDescription = null,
-                                tint = Color(0xFF0F766E),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = clinic.phone,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1E293B)
-                            )
+                        if (clinic.phone.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Phone,
+                                    contentDescription = null,
+                                    tint = Color(0xFF0F766E),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = clinic.phone,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF1E293B)
+                                )
+                            }
                         }
                     }
+                }
                 }
             }
 

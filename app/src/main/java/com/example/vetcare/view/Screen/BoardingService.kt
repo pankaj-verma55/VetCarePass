@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
@@ -66,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +85,7 @@ import com.example.vetcare.ViewModel.SortOption
 import com.example.vetcare.data.BoardingFacilityItem
 import com.example.vetcare.data.FirestoreClinicItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
+import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.utils.IntentUtils
 import com.example.vetcare.utils.LocationHelper
 import kotlin.Any
@@ -200,6 +204,7 @@ fun BoardingService(
 
     val categories = listOf(
         "All",
+        "Verified",
         "Dog Hostel",
         "Cat Boarding",
         "Daycare",
@@ -351,46 +356,46 @@ fun BoardingService(
                     .height(50.dp)
             )
 
-            // 2. Check-In / Check-Out & Pet Summary Banner
-            Surface(
-                onClick = { showEditStayDialog = true },
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFE0F2F1),
-                border = BorderStroke(1.dp, Color(0xFF99F6E4)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarToday,
-                        contentDescription = null,
-                        tint = Color(0xFF0F766E),
-                        modifier = Modifier.size(16.dp)
-                    )
-
-                    Text(
-                        text = "Check-In: ${uiState.checkInDate} → Check-Out: ${uiState.checkOutDate} • ${uiState.petSummary}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F172A),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Icon(
-                        imageVector = Icons.Default.EditCalendar,
-                        contentDescription = "Edit Stay Dates",
-                        tint = Color(0xFF0F766E),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+//            // 2. Check-In / Check-Out & Pet Summary Banner
+//            Surface(
+//                onClick = { showEditStayDialog = true },
+//                shape = RoundedCornerShape(12.dp),
+//                color = Color(0xFFE0F2F1),
+//                border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .padding(horizontal = 12.dp, vertical = 2.dp)
+//            ) {
+//                Row(
+//                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+//                    verticalAlignment = Alignment.CenterVertically,
+//                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+//                ) {
+//                    Icon(
+//                        imageVector = Icons.Default.CalendarToday,
+//                        contentDescription = null,
+//                        tint = Color(0xFF0F766E),
+//                        modifier = Modifier.size(16.dp)
+//                    )
+//
+//                    Text(
+//                        text = "Check-In: ${uiState.checkInDate} → Check-Out: ${uiState.checkOutDate} • ${uiState.petSummary}",
+//                        fontSize = 12.sp,
+//                        fontWeight = FontWeight.SemiBold,
+//                        color = Color(0xFF0F172A),
+//                        maxLines = 1,
+//                        overflow = TextOverflow.Ellipsis,
+//                        modifier = Modifier.weight(1f)
+//                    )
+//
+//                    Icon(
+//                        imageVector = Icons.Default.EditCalendar,
+//                        contentDescription = "Edit Stay Dates",
+//                        tint = Color(0xFF0F766E),
+//                        modifier = Modifier.size(18.dp)
+//                    )
+//                }
+//            }
 
             // 3a. Distance Radius Filter Chips (Matches GroomingService)
             LazyRow(
@@ -462,7 +467,7 @@ fun BoardingService(
                         },
                         shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF1E3A5F),
+                            selectedContainerColor = DarkBlue,
                             selectedLabelColor = Color.White,
                             containerColor = Color.White,
                             labelColor = Color(0xFF334155)
@@ -484,12 +489,20 @@ fun BoardingService(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "${displayedRows.size} Boarding Facilities Found",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
+                Column {
+                    Text(
+                        text = "${displayedRows.size} Boarding Facilities Found",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A)
+                    )
+                    Text(
+                        text = "${uiState.allFacilities.size} Boarding Available in Total",
+                        fontSize = 11.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+
 
                 val currentSortLabel = sortOptions.firstOrNull {
                     it.second == uiState.selectedSortOption
@@ -552,8 +565,10 @@ fun BoardingService(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(displayedRows, key = { it.boarding.id }) { row ->
+                        row.boarding.distance = row.formattedDistance
                         BoardingFacilityCard(
                             row = row.boarding,
+                            formattedDistance = row.formattedDistance,
                             onCallClick = { onCallClick(row.boarding.phone) },
                             onDirectionClick = {
                                 val destination = listOf(row.boarding.name, row.boarding.location)
@@ -615,7 +630,7 @@ fun BoardingService(
                         viewModel.updateStayDetails(tempCheckIn, tempCheckOut, tempPet)
                         showEditStayDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A5F))
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlue)
                 ) {
                     Text("Apply")
                 }
@@ -632,6 +647,7 @@ fun BoardingService(
 @Composable
 fun BoardingFacilityCard(
     row: BoardingFacilityItem,
+    formattedDistance: String = row.distance,
     onCallClick: () -> Unit,
     onDirectionClick: () -> Unit,
     onViewDetailsClick: () -> Unit,
@@ -658,17 +674,19 @@ fun BoardingFacilityCard(
         }
     }
     Surface(
-        onClick = onViewDetailsClick,
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
         shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onViewDetailsClick() }
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // 1. Top Section: Square Salon Image + Title, Verified Pill, Services & Address
             Row(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -676,6 +694,8 @@ fun BoardingFacilityCard(
                 AsyncImage(
                     model = cardImageModel,
                     contentDescription = row.name,
+                    placeholder = painterResource(id = row.fallbackImageRes),
+                    error = painterResource(id = row.fallbackImageRes),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(76.dp)
@@ -687,136 +707,163 @@ fun BoardingFacilityCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Row 1: Salon Name + Verified / Not Verified Pill
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = row.name,
+                            text = row.displayHotelName,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A),
+                            color = DarkBlue,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
 
                         VerificationBadge(
-                            row.isVerified,
-                            onClick = { onVerificationClick() }
+                            isVerified = row.isVerified,
+                            onClick = onVerificationClick
                         )
                     }
 
+                    // Row 2: Services Offered (Teal accent)
                     Text(
-                        text = row.amenities.ifBlank { row.category },
+                        text = row.displayServices,
                         fontSize = 12.sp,
-                        color = Color(0xFF334155),
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF0F766E),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = Color(0xFF64748B),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = "${row.location} •",
-                            fontSize = 11.sp,
-                            color = Color(0xFF64748B),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    // [MODIFIED] Single unified address row using displayAddress (prevents duplicate address lines)
+                    if (row.displayAddress.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF59E0B),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = row.rating.ifBlank { "4.8" },
-                                    color = Color(0xFFD97706),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Surface(
-                                shape = CircleShape,
-                                color = if (row.isAvailable) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                            ) {
-                                Text(
-                                    text = if (row.isAvailable) "Available" else "Full",
-                                    color = if (row.isAvailable) Color(0xFF15803D) else Color(0xFFB91C1C),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                            // Open Now / Closed Pill
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (row.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                            ) {
-                                Text(
-                                    text = if (row.isOpen) "Open Now" else "Closed",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (row.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "₹${row.pricePerNight}",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A)
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = Color(0xFF64748B),
+                                modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = " / night",
+                                text = row.displayAddress,
                                 fontSize = 11.sp,
-                                color = Color(0xFF64748B)
+                                color = Color(0xFF64748B),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             }
 
+            // 2. Metrics Strip: Amber Rating | Distance | Starting Price | Open Status
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // Amber Rating Badge
+                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = if (row.reviewCount > 0) {
+                                "${row.rating} (${row.reviewCount})"
+                            } else {
+                                row.rating
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                // Distance Pill
+                if (formattedDistance.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF1F5F9)) {
+                        Text(
+                            text = formattedDistance,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DarkBlue,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // Open Now / Closed Pill
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (row.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                ) {
+                    Text(
+                        text = if (row.isOpen) "Open Now" else "Closed",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (row.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // [MODIFIED] Uses salon.hasHomeService (checks both homeServiceAvailable & supportsHomeService)
+            if (row.hasHomeService) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFF0FDFA),
+                    border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = null,
+                            tint = Color(0xFF0F766E),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Doorstep Home Grooming Service Available",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF0F766E)
+                        )
+                    }
+                }
+            }
+
+            // 4. Bottom Action Row: Call | Direction | View Details
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = onCallClick,
                     enabled = row.phone.isNotBlank(),
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF0F766E)),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (row.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFFCBD5E1)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(38.dp)
@@ -824,24 +871,25 @@ fun BoardingFacilityCard(
                     Icon(
                         imageVector = Icons.Default.Call,
                         contentDescription = null,
-                        tint = Color(0xFF0F766E),
+                        tint = if (row.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFF94A3B8),
                         modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Call",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F766E),
-                        maxLines = 1
+                        color = if (row.phone.isNotBlank()) Color(0xFF0F766E) else Color(
+                            0xFF94A3B8
+                        )
                     )
                 }
 
                 OutlinedButton(
                     onClick = onDirectionClick,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF1E3A5F)),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    border = BorderStroke(1.dp, DarkBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(38.dp)
@@ -849,34 +897,32 @@ fun BoardingFacilityCard(
                     Icon(
                         imageVector = Icons.Default.Directions,
                         contentDescription = null,
-                        tint = Color(0xFF1E3A5F),
+                        tint = DarkBlue,
                         modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Direction",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF1E3A5F),
-                        maxLines = 1
+                        color = DarkBlue
                     )
                 }
 
                 Button(
                     onClick = onViewDetailsClick,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A5F)),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
-                        .weight(1.1f)
+                        .weight(1.15f)
                         .height(38.dp)
                 ) {
                     Text(
                         text = "View Details",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
+                        color = Color.White
                     )
                 }
             }
