@@ -105,6 +105,8 @@ fun BoardingDetailsScreen(
 
     val facility = uiState.selectedFacility
 
+    var verificationDialog by remember { mutableStateOf<BoardingFacilityItem?>(null) }
+
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
         containerColor = Color(0xFFF8FAFC),
@@ -403,6 +405,9 @@ fun BoardingDetailsScreen(
                             )
 
                             Surface(
+                                modifier = Modifier.clickable{
+                                    verificationDialog = facility
+                                },
                                 shape = CircleShape,
                                 color = if (facility.isVerified) Color(0xFFDCFCE7) else Color(0xFFF1F5F9),
                                 border = BorderStroke(
@@ -656,62 +661,62 @@ fun BoardingDetailsScreen(
                 }
 
                 // 4. Stay Accommodations Card
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Stay Accommodations",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A)
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            stayTypesMap.entries.take(3).forEach { (stayType, price) ->
-                                val isSelected = uiState.selectedStayType == stayType
-                                Surface(
-                                    onClick = { viewModel.onStayTypeSelect(stayType) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) Color(0xFF1E3A5F) else Color(0xFFF8FAFC),
-                                    border = BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) Color(0xFF1E3A5F) else Color(0xFFCBD5E1)
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = stayType,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) Color.White else Color(0xFF0F172A),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "₹$price/night",
-                                            fontSize = 11.sp,
-                                            color = if (isSelected) Color(0xFFE2E8F0) else Color(0xFF64748B)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+//                Surface(
+//                    shape = RoundedCornerShape(16.dp),
+//                    color = Color.White,
+//                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+//                    modifier = Modifier.fillMaxWidth()
+//                ) {
+//                    Column(
+//                        modifier = Modifier.padding(14.dp),
+//                        verticalArrangement = Arrangement.spacedBy(10.dp)
+//                    ) {
+//                        Text(
+//                            text = "Stay Accommodations",
+//                            fontSize = 15.sp,
+//                            fontWeight = FontWeight.Bold,
+//                            color = Color(0xFF0F172A)
+//                        )
+//
+//                        Row(
+//                            modifier = Modifier.fillMaxWidth(),
+//                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+//                        ) {
+//                            stayTypesMap.entries.take(3).forEach { (stayType, price) ->
+//                                val isSelected = uiState.selectedStayType == stayType
+//                                Surface(
+//                                    onClick = { viewModel.onStayTypeSelect(stayType) },
+//                                    shape = RoundedCornerShape(12.dp),
+//                                    color = if (isSelected) Color(0xFF1E3A5F) else Color(0xFFF8FAFC),
+//                                    border = BorderStroke(
+//                                        width = if (isSelected) 1.5.dp else 1.dp,
+//                                        color = if (isSelected) Color(0xFF1E3A5F) else Color(0xFFCBD5E1)
+//                                    ),
+//                                    modifier = Modifier.weight(1f)
+//                                ) {
+//                                    Column(
+//                                        modifier = Modifier.padding(10.dp),
+//                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+//                                    ) {
+//                                        Text(
+//                                            text = stayType,
+//                                            fontSize = 11.sp,
+//                                            fontWeight = FontWeight.Bold,
+//                                            color = if (isSelected) Color.White else Color(0xFF0F172A),
+//                                            maxLines = 1,
+//                                            overflow = TextOverflow.Ellipsis
+//                                        )
+//                                        Text(
+//                                            text = "₹$price/night",
+//                                            fontSize = 11.sp,
+//                                            color = if (isSelected) Color(0xFFE2E8F0) else Color(0xFF64748B)
+//                                        )
+//                                    }
+//                                }
+//                            }
+//                        }
+//                    }
+//                }
 
                 // 5. Amenities & Highlights Card
                 Surface(
@@ -959,6 +964,36 @@ fun BoardingDetailsScreen(
             dismissButton = {
                 TextButton(onClick = { showEditStayDialog = false }) {
                     Text("Cancel")
+                }
+            }
+        )
+    }
+    verificationDialog?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { verificationDialog = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (selected.isVerified) "Verified Boarding Facility" else "Unverified Listing",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkBlue,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (selected.isVerified) {
+                        "This boarding facility's accommodation details, address, and safety amenities have been verified by the VetCare Pass team."
+                    } else {
+                        "This boarding facility was auto-discovered nearby and is currently awaiting verification by the VetCare Pass team. Please call ahead to confirm kennel availability, rates, and vaccination requirements."
+                    },
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { verificationDialog = null }) {
+                    Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
                 }
             }
         )

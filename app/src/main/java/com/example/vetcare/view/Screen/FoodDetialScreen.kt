@@ -32,10 +32,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -73,10 +77,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.PetFoodViewModel
+import com.example.vetcare.data.GroomingSalonItem
 import com.example.vetcare.data.PetFoodItem
 import com.example.vetcare.data.PharmacyItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
+import com.example.vetcare.data.remote.places.PlaceReviewSummary
+import com.example.vetcare.ui.theme.DarkBlue
+import com.example.vetcare.ui.theme.green
+import com.example.vetcare.ui.theme.red
+import com.example.vetcare.utils.IntentUtils
+import com.example.vetcare.utils.calculateTotalOpenDays
 import kotlin.collections.ifEmpty
+import kotlin.text.isNotBlank
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -95,10 +107,7 @@ fun FoodDetailsScreen(
 //    val shop: PetFoodItem? = uiState.selectedShop
 //        ?: uiState.allShops.find { it.id == shopId || it.placeId == shopId }
     val shop: PetFoodItem? = remember(
-        uiState.selectedShop,
-        uiState.allActiveShops,
-        uiState.allShops,
-        shopId
+        uiState.selectedShop, uiState.allActiveShops, uiState.allShops, shopId
     ) {
         uiState.selectedShop?.takeIf { it.id == shopId || it.placeId == shopId }
             ?: uiState.allActiveShops.find { it.id == shopId || it.placeId == shopId }
@@ -107,7 +116,7 @@ fun FoodDetailsScreen(
 
     var isWeeklyTimingsExpanded by remember { mutableStateOf(false) }
     var isBookmarked by remember { mutableStateOf(false) }
-    var showVerifyDialog by remember { mutableStateOf(false) }
+    var isSafetyExpanded by remember { mutableStateOf(false) }
 
     fun dialShop(phone: String) {
         if (phone.isNotBlank()) {
@@ -152,179 +161,185 @@ fun FoodDetailsScreen(
         }
         context.startActivity(Intent.createChooser(intent, "Share Pet Food Shop"))
     }
+    // 1. Live Google Places details (Timings, Open Status, Weekly Schedule & Top 3 Reviews)
+    var liveDetails by remember(shop?.id, shop?.placeId) {
+        mutableStateOf(
+            PlaceReviewSummary(
+                averageRating = shop?.rating.toString(), totalReviewCount = shop?.reviewCount ?: 0
+            )
+        )
+    }
+    val totalOpenDays = remember(liveDetails.weekdaySchedule, shop?.isOpen) {
+        calculateTotalOpenDays(liveDetails.weekdaySchedule, shop?.isOpen.toString())
+    }
+    val isSalonOpen = liveDetails.isOpenNow ?: shop?.isOpen
+    val isPermanentlyOrTempClosed =
+        liveDetails.businessStatus == "CLOSED_PERMANENTLY" ||
+                liveDetails.businessStatus == "CLOSED_TEMPORARILY"
+    val statusLine = remember(
+        liveDetails.businessStatus,
+        isSalonOpen,
+        liveDetails.nextCloseText,
+        liveDetails.nextOpenText,
+        totalOpenDays
+    ) {
+        when (liveDetails.businessStatus) {
+            "CLOSED_PERMANENTLY" -> "Permanently Closed"
+            "CLOSED_TEMPORARILY" -> "Temporarily Closed"
+            else -> buildString {
+                append(if (isSalonOpen == true) "Currently Open" else "Currently Closed")
+                val nextTime =
+                    if (isSalonOpen == true) liveDetails.nextCloseText else liveDetails.nextOpenText
+                if (nextTime.isNotBlank()) append(" • $nextTime")
+                if (totalOpenDays > 0) append(" • Open $totalOpenDays days/week")
+            }
+        }
+    }
+    val facility = uiState.selectedShop
 
-    Scaffold(
-        modifier = Modifier.systemBarsPadding(),
-        containerColor = Color(0xFFF8FAFC),
-        topBar = {
+    var verificationDialogSalon by remember { mutableStateOf<PetFoodItem?>(null) }
+
+    Scaffold(modifier = Modifier.systemBarsPadding(), containerColor = Color(0xFFF8FAFC), topBar = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color(0xFF0F172A)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Shop Details",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Pet Food & Supplies",
-                            fontSize = 11.sp,
-                            color = Color(0xFF64748B),
-                            maxLines = 1
-                        )
-                    }
+                IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color(0xFF0F172A)
+                    )
                 }
+                Text(
+                    text = "Shop Details",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { shop?.let { shareShop(it) } },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Share",
-                            tint = Color(0xFF1E3A5F),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            isBookmarked = !isBookmarked
-                            Toast.makeText(
-                                context,
-                                if (isBookmarked) "Shop saved" else "Removed from saved",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.BookmarkBorder,
-                            contentDescription = "Bookmark",
-                            tint = if (isBookmarked) Color(0xFF0F766E) else Color(0xFF1E3A5F),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { shop?.let { shareShop(it) } }, modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share",
+                        tint = Color(0xFF1E3A5F),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
-        },
-        bottomBar = {
-            if (shop != null) {
-                val cleanDigits = shop.phone.replace(Regex("[^0-9]"), "")
-                val hasPhone = cleanDigits.length >= 10
+        }
+    }, bottomBar = {
+        if (shop != null) {
+            val cleanDigits = shop.phone.replace(Regex("[^0-9]"), "")
+            val hasPhone = cleanDigits.length >= 10
 
-                Surface(
-                    color = Color.White,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.fillMaxWidth()
+            Surface(
+                color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (hasPhone) {
-                            OutlinedButton(
-                                onClick = { dialShop(shop.phone) },
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, Color(0xFF0F766E)),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier.height(44.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Call,
-                                    contentDescription = "Call",
-                                    tint = Color(0xFF0F766E),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Call",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF0F766E)
-                                )
-                            }
-                        }
-
+                    if (hasPhone) {
                         OutlinedButton(
-                            onClick = { openDirections(shop) },
+                            onClick = { dialShop(shop.phone) },
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Color(0xFF1E3A5F)),
+                            border = BorderStroke(1.dp, Color(0xFF0F766E)),
                             contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = if (hasPhone) {
-                                Modifier.height(44.dp)
-                            } else {
-                                Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                            }
+                            modifier = Modifier.height(44.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Directions,
-                                contentDescription = "Direction",
-                                tint = Color(0xFF1E3A5F),
+                                imageVector = Icons.Default.Call,
+                                contentDescription = "Call",
+                                tint = Color(0xFF0F766E),
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = if (hasPhone) "Direction" else "Get Directions",
+                                text = "Call",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1E3A5F)
+                                color = Color(0xFF0F766E)
                             )
                         }
+                    }
 
-                        if (hasPhone) {
-                            Button(
-                                onClick = { openWhatsApp(shop) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Chat,
-                                    contentDescription = "Chat on WhatsApp",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(17.dp)
+                    OutlinedButton(
+                        onClick = { openDirections(shop) },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF1E3A5F)),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = if (hasPhone) {
+                            Modifier.height(44.dp)
+                        } else {
+                            Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Directions,
+                            contentDescription = "Direction",
+                            tint = Color(0xFF1E3A5F),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (hasPhone) "Direction" else "Get Directions",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF1E3A5F)
+                        )
+                    }
+
+                    if (hasPhone) {
+                        Button(
+                            onClick = { openWhatsApp(shop) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(
+                                    0xFF25D366
                                 )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Chat on WhatsApp",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = "Chat on WhatsApp",
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Chat on WhatsApp",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
             }
         }
-    ) { innerPadding ->
+    }) { innerPadding ->
         when {
             uiState.isLoading -> {
                 Box(
@@ -336,6 +351,7 @@ fun FoodDetailsScreen(
                     CircularProgressIndicator(color = Color(0xFF0F766E))
                 }
             }
+
             shop == null -> {
                 Box(
                     modifier = Modifier
@@ -351,6 +367,7 @@ fun FoodDetailsScreen(
                     )
                 }
             }
+
             else -> {
 
                 val initialImages = remember(shop.id, shop.galleryImages, shop.imageUrl) {
@@ -384,7 +401,15 @@ fun FoodDetailsScreen(
                     if (shop.categories.isNotEmpty()) {
                         addAll(shop.categories)
                     } else {
-                        addAll(listOf("Dog Food", "Cat Food", "Puppy Nutrition", "Pet Treats", "Accessories"))
+                        addAll(
+                            listOf(
+                                "Dog Food",
+                                "Cat Food",
+                                "Puppy Nutrition",
+                                "Pet Treats",
+                                "Accessories"
+                            )
+                        )
                     }
                 }.distinct()
 
@@ -397,6 +422,14 @@ fun FoodDetailsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // 1. Hero Store Card
+
+                    // 1. Horizontal Gallery Image Slider (Reuses ClinicImageSlider)
+                    ClinicImageSlider(
+                        imageUrls = resolvedImages,
+                        fallbackImageRes = shop.fallbackImageRes,
+                        contentDescription = shop.name
+                    )
+
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White,
@@ -404,155 +437,246 @@ fun FoodDetailsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(180.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFFE0F2F1))
-                            ) {
-                                ClinicImageSlider(
-                                    imageUrls = resolvedImages,
-                                    fallbackImageRes = shop.fallbackImageRes,
-                                    contentDescription = shop.name
+
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = shop.name,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DarkBlue,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
 
-                                if (shop.isVerified) {
-                                    Surface(
-                                        onClick = { showVerifyDialog = true },
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = Color.White.copy(alpha = 0.95f),
-                                        modifier = Modifier
-                                            .align(Alignment.BottomStart)
-                                            .padding(10.dp)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (shop.isVerified) Color(0xFFDCFCE7) else Color(
+                                        0xFFF1F5F9
+                                    ),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (shop.isVerified) Color(0xFF16A34A) else Color(0xFFCBD5E1)
+                                    ),
+                                    modifier = Modifier.clickable {
+                                        verificationDialogSalon = shop
+                                    }) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = 8.dp, vertical = 3.dp
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
+                                        if (shop.isVerified) {
                                             Icon(
-                                                imageVector = Icons.Default.Verified,
+                                                imageVector = Icons.Default.CheckCircle,
                                                 contentDescription = null,
-                                                tint = Color(0xFF0F766E),
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = "Verified by VetCare Pass",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF0F172A)
+                                                tint = Color(0xFF16A34A),
+                                                modifier = Modifier.size(12.dp)
                                             )
                                         }
+                                        Text(
+                                            text = if (shop.isVerified) "Verified" else "Not Verified",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (shop.isVerified) Color(0xFF15803D) else Color(
+                                                0xFF64748B
+                                            )
+                                        )
                                     }
                                 }
                             }
 
                             Text(
-                                text = shop.name,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A)
+                                text = shop.availabilitySummary.ifBlank {
+                                    "---"
+                                }, fontSize = 12.sp, color = Color(0xFF475569), lineHeight = 17.sp
                             )
 
-                            // Rating, Verified, Distance, Open Status Badges
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                item {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFFFEF3C7)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = 7.dp, vertical = 4.dp
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Star,
-                                                contentDescription = null,
-                                                tint = Color(0xFFF59E0B),
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = "${shop.rating} (${shop.reviewCount} Reviews)",
-                                                color = Color(0xFFB45309),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = if (liveDetails.totalReviewCount > 0) {
+                                            "${liveDetails.averageRating} (${liveDetails.totalReviewCount} Reviews)"
+                                        } else {
+                                            liveDetails.averageRating.ifBlank { shop.rating.toString() }
+                                        },
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold)
                                     }
                                 }
 
-                                item {
-                                    Surface(
-                                        onClick = { showVerifyDialog = true },
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = if (shop.isVerified) Color(0xFFE0F2F1) else Color(0xFFF1F5F9)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Verified,
-                                                contentDescription = null,
-                                                tint = if (shop.isVerified) Color(0xFF0F766E) else Color(0xFF64748B),
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = if (shop.isVerified) "Verified Partner" else "Not Verified",
-                                                color = if (shop.isVerified) Color(0xFF0F766E) else Color(0xFF475569),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (shop.distance.isNotBlank()) {
-                                    item {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = Color(0xFFF1F5F9)
-                                        ) {
-                                            Text(
-                                                text = "${shop.distance} Away",
-                                                color = Color(0xFF1E3A5F),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                item {
-                                    val openBg = if (shop.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                                    val openText = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C)
-                                    val label = if (shop.isOpen) {
-                                        if (shop.timings.isNotBlank()) "Open Now • ${shop.timings}" else "Open Now"
-                                    } else {
-                                        "Closed"
-                                    }
+                                val dist = facility?.distanceKm ?: 0.0
+                                if (dist > 0.0) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = openBg
+                                        color = Color(0xFFF1F5F9)
                                     ) {
                                         Text(
-                                            text = label,
-                                            color = openText,
-                                            fontSize = 10.sp,
+                                            text = String.format(java.util.Locale.US, "%.1f KM", dist),
+                                            color = DarkBlue,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                            modifier = Modifier.padding(
+                                                horizontal = 7.dp,
+                                                vertical = 4.dp
+                                            )
                                         )
                                     }
+                                }
+
+                                // Open Now / Closed Pill
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (shop.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                                ) {
+                                    Text(
+                                        text = if (shop.isOpen) "Open Now" else "Closed",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Location & Hours Card
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isSafetyExpanded = !isSafetyExpanded },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Timings & Location",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DarkBlue
+                                )
+                                Icon(
+                                    imageVector = if (isSafetyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = Color(0xFF475569)
+                                )
+                            }
+                            AnimatedVisibility(visible = isSafetyExpanded) {
+                                Column(
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+
+                                    Row(
+                                        verticalAlignment = Alignment.Top,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Schedule,
+                                            contentDescription = null,
+                                            tint = Color(0xFF0F766E),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(
+                                                text = "${shop.isOpen}",
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF1E293B),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = statusLine,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (!isPermanentlyOrTempClosed && isSalonOpen == true) green else red
+                                            )
+                                            if (liveDetails.weekdaySchedule.isNotEmpty()) {
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                liveDetails.weekdaySchedule.forEach { dayLine ->
+                                                    Text(
+                                                        text = dayLine,
+                                                        fontSize = 11.sp,
+                                                        color = Color(0xFF475569)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // [MODIFIED] Uses salon.displayAddress
+                                    if (shop.displayAddress.isNotBlank()) {
+                                        Row(
+                                            verticalAlignment = Alignment.Top,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = DarkBlue,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = shop.displayAddress,
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF475569),
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+
+                                    if (shop.phone.isNotBlank()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Phone,
+                                                contentDescription = null,
+                                                tint = Color(0xFF0F766E),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = shop.phone,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF1E293B)
+                                            )
+                                        }
+                                    }
+
                                 }
                             }
                         }
@@ -598,7 +722,9 @@ fun FoodDetailsScreen(
                                                     color = Color(0xFF334155),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 10.dp, vertical = 5.dp
+                                                    )
                                                 )
                                             }
                                         }
@@ -606,151 +732,6 @@ fun FoodDetailsScreen(
                                             Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }
-                                }
-                            }
-
-                            Text(
-                                text = shop.availabilitySummary.ifBlank {
-                                    "Stocking dog food, cat food, treats, prescription diets, and pet accessories."
-                                },
-                                fontSize = 12.sp,
-                                color = Color(0xFF475569),
-                                lineHeight = 17.sp
-                            )
-                        }
-                    }
-
-                    // 3. Location & Hours Card
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Location & Hours",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A)
-                            )
-
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = Color(0xFF1E3A5F),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = shop.address.ifBlank { shop.city },
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF334155),
-                                    lineHeight = 17.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { isWeeklyTimingsExpanded = !isWeeklyTimingsExpanded },
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = null,
-                                        tint = Color(0xFF1E3A5F),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = if (shop.timings.isNotBlank()) {
-                                                "Open Today: ${shop.timings}"
-                                            } else {
-                                                "Confirm timings on call"
-                                            },
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF0F172A)
-                                        )
-                                        Text(
-                                            text = if (shop.timings.isNotBlank()) "Mon - Sun: ${shop.timings}" else "Hours vary by day",
-                                            fontSize = 11.sp,
-                                            color = Color(0xFF64748B)
-                                        )
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Weekly Timings",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF1E3A5F)
-                                    )
-                                    Icon(
-                                        imageVector = if (isWeeklyTimingsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        tint = Color(0xFF1E3A5F),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-
-                            AnimatedVisibility(visible = isWeeklyTimingsExpanded) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 24.dp, top = 2.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(day, fontSize = 11.sp, color = Color(0xFF64748B))
-                                            Text(
-                                                shop.timings.ifBlank { "Call to confirm" },
-                                                fontSize = 11.sp,
-                                                color = Color(0xFF334155)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (shop.phone.isNotBlank()) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.clickable { dialShop(shop.phone) }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Call,
-                                        contentDescription = null,
-                                        tint = Color(0xFF1E3A5F),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = shop.phone,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF0F172A)
-                                    )
                                 }
                             }
                         }
@@ -825,35 +806,32 @@ fun FoodDetailsScreen(
                 }
             }
         }
-    }
-
-    if (showVerifyDialog && shop != null) {
-        AlertDialog(
-            onDismissRequest = { showVerifyDialog = false },
-            containerColor = Color.White,
-            title = {
-                Text(
-                    text = if (shop.isVerified) "Verified Partner" else "Not Yet Verified",
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E3A5F)
-                )
-            },
-            text = {
-                Text(
-                    text = if (shop.isVerified) {
-                        "${shop.name} has been verified by VetCare Pass."
-                    } else {
-                        "${shop.name} was discovered nearby and is awaiting VetCare Pass verification. Confirm stock and pricing directly on call."
-                    },
-                    fontSize = 13.sp,
-                    color = Color(0xFF475569)
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showVerifyDialog = false }) {
-                    Text("Got It", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
-                }
-            }
-        )
+        verificationDialogSalon?.let { selected ->
+            AlertDialog(
+                onDismissRequest = { verificationDialogSalon = null },
+                containerColor = Color.White,
+                title = {
+                    Text(
+                        text = if (selected.isVerified) "Verified Grooming Studio" else "Unverified Listing",
+                        fontWeight = FontWeight.Bold,
+                        color = DarkBlue,
+                        fontSize = 16.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = if (selected.isVerified) {
+                            "This grooming studio's hygiene standards, address, and service details have been verified by the VetCare Pass team."
+                        } else {
+                            "This grooming salon was auto-discovered nearby and is awaiting verification by the VetCare Pass team. Please call or message ahead to confirm slot availability."
+                        }, fontSize = 13.sp, color = Color(0xFF475569)
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { verificationDialogSalon = null }) {
+                        Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
+                    }
+                })
+        }
     }
 }

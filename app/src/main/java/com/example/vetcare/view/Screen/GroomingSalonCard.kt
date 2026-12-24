@@ -38,7 +38,7 @@ fun GroomingSalonCard(
     onCallClick: () -> Unit,
     onDirectionClick: () -> Unit,
     onViewDetailsClick: () -> Unit,
-    onVerificationClick: (() -> Unit)? = null,
+    onVerificationClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var cardImageModel by remember(salon.id, salon.primaryImageUrl) {
@@ -111,7 +111,7 @@ fun GroomingSalonCard(
 
                         VerificationBadge(
                             isVerified = salon.isVerified,
-                            onClick = onVerificationClick
+                            onClick = { onVerificationClick() }
                         )
                     }
 

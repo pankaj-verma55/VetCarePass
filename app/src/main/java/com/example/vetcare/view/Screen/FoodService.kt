@@ -35,12 +35,14 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +59,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +83,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.ViewModel.PetFoodViewModel
 import com.example.vetcare.data.PetFoodItem
+import com.example.vetcare.data.PharmacyItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.utils.LocationHelper
@@ -96,12 +100,23 @@ fun PetFoodScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val distanceFilters = listOf("All", "Within 1 KM", "Within 3 KM", "Within 5 KM", "Within 10 KM", "Current City")
-    val attributeFilters = listOf("All", "Verified Only", "Home Delivery", "Open Now", "Dog Food", "Cat Food", "Treats", "Puppy")
+    val distanceFilters =
+        listOf("All", "Within 1 KM", "Within 3 KM", "Within 5 KM", "Within 10 KM", "Current City")
+    val attributeFilters = listOf(
+        "All",
+        "Verified",
+        "Home Delivery",
+        "Open Now",
+        "Dog Food",
+        "Cat Food",
+        "Treats",
+        "Puppy"
+    )
     val sortOptions = listOf("Nearest First", "Top Rated")
 
     var selectedSort by remember { mutableStateOf("Nearest First") }
     var showSortMenu by remember { mutableStateOf(false) }
+    var verificationDialog by remember { mutableStateOf<PetFoodItem?>(null) }
 
     val displayedShops = remember(uiState.filteredShops, selectedSort) {
         when (selectedSort) {
@@ -236,12 +251,20 @@ fun PetFoodScreen(
                     )
                 },
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                 },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Clear",
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 },
@@ -412,6 +435,7 @@ fun PetFoodScreen(
                         CircularProgressIndicator(color = Color(0xFF0F766E))
                     }
                 }
+
                 uiState.errorMessage != null -> {
                     Box(
                         modifier = Modifier
@@ -426,7 +450,8 @@ fun PetFoodScreen(
                         )
                     }
                 }
-                displayedShops.isEmpty() -> {
+
+                displayedShops.isEmpty() && uiState.displayedPetShop.isEmpty() -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -440,40 +465,80 @@ fun PetFoodScreen(
                         )
                     }
                 }
+
                 else -> {
                     LazyColumn(
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(
-                            items = displayedShops,
-                            key = { it.id.ifBlank { it.placeId.ifBlank { it.hashCode().toString() } } }
+                            items = uiState.displayedPetShop,
+                            key = { it.petFood.id }
                         ) { shop ->
+                            val row = shop.petFood
                             PetFoodShopCard(
-                                shop = shop,
+                                shop = row,
                                 onCallClick = {
-                                    if (shop.phone.isNotBlank()) {
-                                        val dialIntent = Intent(Intent.ACTION_DIAL, "tel:${shop.phone}".toUri())
+                                    if (row.phone.isNotBlank()) {
+                                        val dialIntent =
+                                            Intent(Intent.ACTION_DIAL, "tel:${row.phone}".toUri())
                                         context.startActivity(dialIntent)
                                     } else {
-                                        Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            "Phone number not available",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
                                 onDirectionsClick = {
-                                    val query = if (shop.hasValidCoordinates) {
-                                        "google.navigation:q=${shop.latitude},${shop.longitude}"
+                                    val query = if (row.hasValidCoordinates) {
+                                        "google.navigation:q=${row.latitude},${row.longitude}"
                                     } else {
-                                        "geo:0,0?q=${Uri.encode("${shop.name}, ${shop.address}")}"
+                                        "geo:0,0?q=${Uri.encode("${row.name}, ${row.address}")}"
                                     }
                                     context.startActivity(Intent(Intent.ACTION_VIEW, query.toUri()))
                                 },
-                                onViewDetailsClick = { onViewDetailsClick(shop) }
+                                onViewDetailsClick = { onViewDetailsClick(row) },
+                                onVerificationClick = {
+                                    verificationDialog = shop.petFood
+                                }
                             )
                         }
                     }
                 }
             }
         }
+    }
+    verificationDialog?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { verificationDialog = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (selected.isVerified) "Verified Pharmacy" else "Unverified Listing",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkBlue,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (selected.isVerified) {
+                        "This pet food shop's store details, address, and product availability have been verified by the VetCare Pass team."
+                    } else {
+                        "This pet food shop was auto-discovered nearby and is currently awaiting verification by the VetCare Pass team. Please call ahead to confirm product stock, pricing, and delivery availability."
+                    },
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { verificationDialog = null }) {
+                    Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 }
 
@@ -482,7 +547,9 @@ fun PetFoodShopCard(
     shop: PetFoodItem,
     onCallClick: () -> Unit,
     onDirectionsClick: () -> Unit,
-    onViewDetailsClick: () -> Unit
+    formattedDistance: String = shop.distanceKm.toString(),
+    onViewDetailsClick: () -> Unit,
+    onVerificationClick: () -> Unit,
 ) {
 
     var cardImageModel by remember(shop.id, shop.primaryImageUrl) {
@@ -529,30 +596,33 @@ fun PetFoodShopCard(
                         contentDescription = shop.name,
                         contentScale = ContentScale.Crop,
                         onError = { state ->
-                            Log.e("PharmacyImg", "Failed ${shop.id}: ${state.result.throwable.message}")
+                            Log.e(
+                                "PharmacyImg",
+                                "Failed ${shop.id}: ${state.result.throwable.message}"
+                            )
                         },
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFFE0F2F1))
                     )
-                    if (shop.isVerified) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF0F766E),
-                            border = BorderStroke(1.5.dp, Color.White),
-                            modifier = Modifier
-                                .size(20.dp)
-                                .align(Alignment.BottomEnd)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Verified,
-                                contentDescription = "Verified",
-                                tint = Color.White,
-                                modifier = Modifier.padding(2.dp)
-                            )
-                        }
-                    }
+//                    if (shop.isVerified) {
+//                        Surface(
+//                            shape = CircleShape,
+//                            color = Color(0xFF0F766E),
+//                            border = BorderStroke(1.5.dp, Color.White),
+//                            modifier = Modifier
+//                                .size(20.dp)
+//                                .align(Alignment.BottomEnd)
+//                        ) {
+//                            Icon(
+//                                imageVector = Icons.Default.Verified,
+//                                contentDescription = "Verified",
+//                                tint = Color.White,
+//                                modifier = Modifier.padding(2.dp)
+//                            )
+//                        }
+//                    }
                 }
 
                 // Shop Info Column
@@ -573,67 +643,76 @@ fun PetFoodShopCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        if (shop.isVerified) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFDCFCE7)
-                            ) {
-                                Text(
-                                    text = "Verified",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF15803D),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
+                        VerificationBadge(
+                            isVerified = shop.isVerified,
+                            onClick = { onVerificationClick() }
+                        )
                     }
 
-                    // Rating • Review Count • Distance
+//                    // Rating • Review Count • Distance
+//                    Row(
+//                        verticalAlignment = Alignment.CenterVertically,
+//                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+//                    ) {
+//                        Icon(
+//                            imageVector = Icons.Default.Star,
+//                            contentDescription = null,
+//                            tint = Color(0xFFF59E0B),
+//                            modifier = Modifier.size(13.dp)
+//                        )
+//                        val distanceText = if (shop.distance.isNotBlank()) " • ${shop.distance}" else ""
+//                        Text(
+//                            text = "${shop.rating} (${shop.reviewCount})$distanceText",
+//                            fontSize = 11.sp,
+//                            color = Color(0xFF475569),
+//                            maxLines = 1,
+//                            overflow = TextOverflow.Ellipsis
+//                        )
+//                    }
+//                  Availability Summary
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Star,
+                            imageVector = Icons.Default.Pets,
                             contentDescription = null,
-                            tint = Color(0xFFF59E0B),
+                            tint = Color(0xFF0F766E),
                             modifier = Modifier.size(13.dp)
                         )
-                        val distanceText = if (shop.distance.isNotBlank()) " • ${shop.distance}" else ""
                         Text(
-                            text = "${shop.rating} (${shop.reviewCount})$distanceText",
+                            text = shop.availabilitySummary,
                             fontSize = 11.sp,
-                            color = Color(0xFF475569),
+                            color = DarkBlue,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    // Open Now / Closed & Timings
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = if (shop.isOpen) {
-                                if (shop.timings.isNotBlank()) "Open Now (${shop.timings})" else "Open Now"
-                            } else {
-                                if (shop.timings.isNotBlank()) "Closed • ${shop.timings}" else "Closed"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+//                    // Open Now / Closed & Timings
+//                    Row(
+//                        verticalAlignment = Alignment.CenterVertically,
+//                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+//                    ) {
+//                        Icon(
+//                            imageVector = Icons.Default.Schedule,
+//                            contentDescription = null,
+//                            tint = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+//                            modifier = Modifier.size(13.dp)
+//                        )
+//                        Text(
+//                            text = if (shop.isOpen) {
+//                                if (shop.timings.isNotBlank()) "Open Now (${shop.timings})" else "Open Now"
+//                            } else {
+//                                if (shop.timings.isNotBlank()) "Closed • ${shop.timings}" else "Closed"
+//                            },
+//                            fontSize = 11.sp,
+//                            fontWeight = FontWeight.SemiBold,
+//                            color = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+//                            maxLines = 1,
+//                            overflow = TextOverflow.Ellipsis
+//                        )
+//                    }
 
                     // Address
                     Row(
@@ -654,93 +733,182 @@ fun PetFoodShopCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
 
-                    // Availability Summary
+            // 2. Metrics Strip: Amber Rating | Distance | Starting Price | Open Status
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // Amber Rating Badge
+                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF59E0B)) {
                     Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Pets,
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        if (shop.reviewCount > 0) {
+                            "${shop.rating} (${shop.reviewCount})"
+                        } else {
+                            shop.rating
+                        }?.let {
+                            Text(
+                                text = it,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                // Distance Pill
+                if (formattedDistance.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF1F5F9)) {
+                        Text(
+                            text = when {
+                                formattedDistance.isBlank() -> "-- KM"
+//                                formattedDistance.contains("km", ignoreCase = true) -> formattedDistance
+                                else -> "$formattedDistance KM"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DarkBlue,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // Open Now / Closed Pill
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (shop.isOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                ) {
+                    Text(
+                        text = if (shop.isOpen) "Open Now" else "Closed",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (shop.isOpen) Color(0xFF15803D) else Color(0xFFB91C1C),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            if (shop.hasHomeDelivery) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFF0FDFA),
+                    border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Home,
                             contentDescription = null,
                             tint = Color(0xFF0F766E),
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = shop.availabilitySummary,
+                            text = "Doorstep Home Grooming Service Available",
                             fontSize = 11.sp,
-                            color = DarkBlue,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF0F766E)
                         )
                     }
                 }
             }
 
-            // Bottom Action Row: Call Shop | Directions | View Details
+            // 4. Bottom Action Row: Call | Direction | View Details
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                OutlinedButton(
                     onClick = onCallClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF0F766E),
-                        contentColor = Color.White
+                    enabled = shop.phone.isNotBlank(),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (shop.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFFCBD5E1)
                     ),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Call,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp)
+                        tint = if (shop.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFF94A3B8),
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
-                    Text("Call Shop", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Call",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (shop.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFF94A3B8)
+                    )
                 }
 
                 OutlinedButton(
                     onClick = onDirectionsClick,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Color(0xFF1E3A5F)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF1E3A5F)),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, DarkBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Directions,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp)
+                        tint = DarkBlue,
+                        modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Directions", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Direction",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DarkBlue
+                    )
                 }
 
-                Spacer(Modifier.weight(1f))
-
-                Row(
-                    modifier = Modifier.clickable { onViewDetailsClick() },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                Button(
+                    onClick = onViewDetailsClick,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlue),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .height(38.dp)
                 ) {
                     Text(
                         text = "View Details",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = DarkBlue,
-                        textDecoration = TextDecoration.Underline
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = DarkBlue,
-                        modifier = Modifier.size(13.dp)
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                 }
             }
+
+
+
+
+
+
         }
     }
 }

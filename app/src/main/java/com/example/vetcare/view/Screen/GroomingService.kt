@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vetcare.ViewModel.DistanceFilterOption
 import com.example.vetcare.ViewModel.GroomingViewModel
+import com.example.vetcare.ViewModel.SortOption
 import com.example.vetcare.data.GroomingSalonItem
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.utils.IntentUtils
@@ -116,6 +117,14 @@ fun GroomingService(
             else -> radiusFiltered.sortedBy { parseDistanceKm(it.distance) ?: Double.MAX_VALUE }
         }
     }
+
+    var verificationDialog by remember { mutableStateOf<GroomingSalonItem?>(null) }
+
+//    val sortOptions = listOf(
+//        "Nearest First" to SortOption.NEAREST_FIRST,
+//        "Top Rated" to SortOption.TOP_RATED,
+//        "Lowest Price" to SortOption.LOWEST_RATING
+//    )
 
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
@@ -475,12 +484,43 @@ fun GroomingService(
                             },
                             onViewDetailsClick = {
                                 onBookGroomingClick(salon, "Full Grooming", "Salon Visit", 4)
-                            }
+                            },
+                            onVerificationClick = { verificationDialog = salon }
                         )
                     }
                 }
             }
         }
+    }
+    verificationDialog?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { verificationDialog = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (selected.isVerified) "Verified Grooming Studio" else "Unverified Listing",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkBlue,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (selected.isVerified) {
+                        "This grooming studio's hygiene standards, address, and service details have been verified by the VetCare Pass team."
+                    } else {
+                        "This grooming salon was auto-discovered nearby and is awaiting verification by the VetCare Pass team. Please call or message ahead to confirm slot availability."
+                    },
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { verificationDialog = null }) {
+                    Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     // Pet Size & Service Mode Selector Dialog

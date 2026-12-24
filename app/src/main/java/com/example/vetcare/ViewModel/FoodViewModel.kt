@@ -93,21 +93,7 @@ class PetFoodViewModel(
                         .distinctBy { it.id.ifBlank { it.placeId } }
                         .map { attachDistance(it) }
 
-                    mergeAndPublish(isLoading = false)
-
-//                    _uiState.update { current ->
-//                        current.copy(
-//                            isLoading = false,
-//                            allShops = activeShops,
-//                            filteredShops = applyFilters(
-//                                list = activeShops,
-//                                query = current.searchQuery,
-//                                distanceFilter = current.selectedDistanceFilter,
-//                                attributeFilter = current.selectedAttributeFilter
-//                            ),
-//                            errorMessage = null
-//                        )
-//                    }
+                    mergeAndPublish(isLoading = isSyncingPharmacy && firestoreShops.isEmpty() && googleShops.isEmpty())
                 }.onFailure { e ->
                     _uiState.update {
                         it.copy(
@@ -203,12 +189,13 @@ class PetFoodViewModel(
                 "Current City" -> userCity.isBlank() ||
                         shop.city.equals(userCity, ignoreCase = true) ||
                         shop.address.contains(userCity, ignoreCase = true)
+
                 else -> true
             }
 
             val matchesAttribute = when (attributeFilter) {
                 "All" -> true
-                "Verified Only" -> shop.isVerified
+                "Verified" -> shop.isVerified
                 "Home Delivery" -> shop.hasHomeDelivery
                 "Open Now" -> shop.isOpen
                 else -> shop.categories.any { it.equals(attributeFilter, ignoreCase = true) } ||
@@ -237,6 +224,7 @@ class PetFoodViewModel(
         }
         mergeAndPublish(isLoading = _uiState.value.isLoading)
     }
+
     private fun mergeAndPublish(isLoading: Boolean, errorMessage: String? = null) {
         val existingPlaceIds = firestoreShops
             .mapNotNull { it.placeId.takeIf(String::isNotBlank) }
@@ -245,7 +233,10 @@ class PetFoodViewModel(
         val combined = (firestoreShops + googleShops.filter { it.placeId !in existingPlaceIds })
             .filter { it.isActive }
             .distinctBy { it.id }
-        Log.d("PetShopDebug2", "firestore=${firestoreShops.size}, google=${googleShops.size}, combined=${combined.size}")
+        Log.d(
+            "PetShopDebug2",
+            "firestore=${firestoreShops.size}, google=${googleShops.size}, combined=${combined.size}"
+        )
 
         _uiState.update { current ->
             val city = current.activeCityName
@@ -258,7 +249,10 @@ class PetFoodViewModel(
                 query = current.searchQuery,
                 sort = current.sortOption
             )
-            Log.d("PetShopDebug3", "distFilter=${current.selectedDistanceFilter}, attrFilter=${current.selectedAttributeFilter}, query='${current.searchQuery}', displayed=${displayed.size}")
+            Log.d(
+                "PetShopDebug3",
+                "distFilter=${current.selectedDistanceFilter}, attrFilter=${current.selectedAttributeFilter}, query='${current.searchQuery}', displayed=${displayed.size}"
+            )
             val filtered = displayed.map { it.petFood }
 
             current.copy(
@@ -312,12 +306,13 @@ class PetFoodViewModel(
                 "Current City" -> fallbackCity.isBlank() ||
                         shop.city.equals(fallbackCity, ignoreCase = true) ||
                         shop.address.contains(fallbackCity, ignoreCase = true)
+
                 else -> true
             }
 
             val matchesAttribute = when (attributeFilter) {
                 "All" -> true
-                "Verified Only" -> shop.isVerified
+                "Verified" -> shop.isVerified
                 "Home Delivery" -> shop.hasHomeDelivery
                 "Open Now" -> shop.isOpen
                 else -> true
@@ -337,6 +332,7 @@ class PetFoodViewModel(
             PharmacySortOption.HIGHEST_RATED -> filtered.sortedByDescending {
                 it.petFood.rating
             }
+
             PharmacySortOption.OPEN_NOW -> filtered.sortedByDescending { it.isOpen }
         }
     }
@@ -410,7 +406,10 @@ class PetFoodViewModel(
                         locationStatus = LocationStatus.GRANTED
                     )
                 }
-                mergeAndPublish(isLoading = false)
+//                mergeAndPublish(isLoading = false)
+                mergeAndPublish(
+                    isLoading = isSyncingPharmacy || (firestoreShops.isEmpty() && googleShops.isEmpty())
+                )
             }
         }
     }
@@ -458,7 +457,13 @@ class PetFoodViewModel(
                     if (shop.latitude == 0.0 && shop.longitude == 0.0) false
                     else {
                         val d = FloatArray(1)
-                        Location.distanceBetween(latitude, longitude, shop.latitude, shop.longitude, d)
+                        Location.distanceBetween(
+                            latitude,
+                            longitude,
+                            shop.latitude,
+                            shop.longitude,
+                            d
+                        )
                         d[0] <= primaryRadiusMeters
                     }
                 }
@@ -483,7 +488,10 @@ class PetFoodViewModel(
                     val mappedExpanded = expandedPlaces.map { it.toPetShopItem() }
                     googleShops = mappedExpanded
                     if (mappedExpanded.isNotEmpty()) {
-                        Log.d("PharmacySync", "Saving ${mappedExpanded.size} expanded pharmacies to Firestore")
+                        Log.d(
+                            "PharmacySync",
+                            "Saving ${mappedExpanded.size} expanded pharmacies to Firestore"
+                        )
                         repository.saveDiscoveredPetShop(mappedExpanded)
                     }
                     _uiState.update {
@@ -502,6 +510,7 @@ class PetFoodViewModel(
             }
         }
     }
+
     private fun DiscoverPetFoodShop.toPetShopItem(): PetFoodItem {
         val computedKm = computeDistanceKm(latitude, longitude) ?: 0.0
         return PetFoodItem(
@@ -523,6 +532,7 @@ class PetFoodViewModel(
             longitude = longitude
         )
     }
+
     private fun computeDistanceKm(lat: Double, lng: Double): Double? {
         val uLat = userLat ?: return null
         val uLng = userLng ?: return null
@@ -533,6 +543,7 @@ class PetFoodViewModel(
             String.format(Locale.US, "%.1f", it).toDouble()
         }
     }
+
     fun stopLiveLocationTracking() {
         locationTrackingJob?.cancel()
         locationTrackingJob = null

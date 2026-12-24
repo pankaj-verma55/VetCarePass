@@ -84,11 +84,13 @@ import com.example.vetcare.ViewModel.DistanceFilterOption
 import com.example.vetcare.ViewModel.SortOption
 import com.example.vetcare.data.BoardingFacilityItem
 import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.PetFoodItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.utils.IntentUtils
 import com.example.vetcare.utils.LocationHelper
 import kotlin.Any
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardingService(
@@ -103,7 +105,8 @@ fun BoardingService(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var onVerificationClick by remember { mutableStateOf(BoardingFacilityItem()) }
+
+    var verificationDialog by remember { mutableStateOf<BoardingFacilityItem?>(null) }
 
     // Trigger Google Places boarding discovery if coordinates are passed from AppNavigation
     LaunchedEffect(userLatitude, userLongitude) {
@@ -112,22 +115,14 @@ fun BoardingService(
         }
     }
     val radiusOptions = listOf(
-        "Within 1 KM",
-        "Within 3 KM",
-        "Within 5 KM",
-        "Within 10 KM",
-        "Current City",
-        "Full List"
+        "Within 1 KM", "Within 3 KM", "Within 5 KM", "Within 10 KM", "Current City", "Full List"
     )
     var selectedRadius by remember { mutableStateOf("Current City") }
     val activeUserLat = uiState.userLocation?.latitude?.takeIf { it != 0.0 } ?: userLatitude
     val activeUserLng = uiState.userLocation?.longitude?.takeIf { it != 0.0 } ?: userLongitude
 
     val displayedRows = remember(
-        uiState.displayedBoarding,
-        selectedRadius,
-        activeUserLat,
-        activeUserLng
+        uiState.displayedBoarding, selectedRadius, activeUserLat, activeUserLng
     ) {
         val maxKm = when (selectedRadius) {
             "Within 1 KM" -> 1.0
@@ -146,18 +141,14 @@ fun BoardingService(
                 val parsedKm = parseBoardingDistanceKm(f.distance)
                 when {
                     parsedKm != null -> parsedKm <= maxKm
-                    (f.latitude != 0.0 || f.longitude != 0.0) &&
-                            (activeUserLat != 0.0 || activeUserLng != 0.0) -> {
+                    (f.latitude != 0.0 || f.longitude != 0.0) && (activeUserLat != 0.0 || activeUserLng != 0.0) -> {
                         val moved = FloatArray(1)
                         android.location.Location.distanceBetween(
-                            activeUserLat,
-                            activeUserLng,
-                            f.latitude,
-                            f.longitude,
-                            moved
+                            activeUserLat, activeUserLng, f.latitude, f.longitude, moved
                         )
                         (moved[0] / 1000.0) <= maxKm
                     }
+
                     else -> false
                 }
             }
@@ -167,8 +158,8 @@ fun BoardingService(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { perms ->
-        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val granted =
+            perms[Manifest.permission.ACCESS_FINE_LOCATION] == true || perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         viewModel.onPermissionResult(context, granted)
     }
 
@@ -188,9 +179,9 @@ fun BoardingService(
     // Auto-resume GPS tracking on return from Settings & stop cleanly when leaving screen
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME &&
-                LocationHelper.hasLocationPermission(context) &&
-                LocationHelper.isGpsEnabled(context)
+            if (event == Lifecycle.Event.ON_RESUME && LocationHelper.hasLocationPermission(context) && LocationHelper.isGpsEnabled(
+                    context
+                )
             ) {
                 viewModel.startLiveLocationTracking(context)
             }
@@ -203,13 +194,7 @@ fun BoardingService(
     }
 
     val categories = listOf(
-        "All",
-        "Verified",
-        "Dog Hostel",
-        "Cat Boarding",
-        "Daycare",
-        "Luxury Suite",
-        "Home Boarding"
+        "All", "Verified", "Dog Hostel", "Cat Boarding", "Daycare", "Luxury Suite", "Home Boarding"
     )
     val sortOptions = listOf(
         "Nearest First" to SortOption.NEAREST_FIRST,
@@ -226,8 +211,7 @@ fun BoardingService(
         uiState.activeCityName.takeIf { it.isNotBlank() && it != "-" },
         locationLabel.takeIf {
             it.isNotBlank() && !it.startsWith("Searching", ignoreCase = true)
-        }
-    ).firstOrNull() ?: "Detecting..."
+        }).firstOrNull() ?: "Detecting..."
 
     LaunchedEffect(
         uiState.allFacilities.size,
@@ -243,9 +227,7 @@ fun BoardingService(
     }
 
     Scaffold(
-        modifier = Modifier.systemBarsPadding(),
-        containerColor = Color(0xFFF8FAFC),
-        topBar = {
+        modifier = Modifier.systemBarsPadding(), containerColor = Color(0xFFF8FAFC), topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,8 +237,7 @@ fun BoardingService(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
                         Icon(
@@ -303,8 +284,7 @@ fun BoardingService(
                     }
                 }
             }
-        }
-    ) { innerPadding ->
+        }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -436,9 +416,7 @@ fun BoardingService(
                             labelColor = Color(0xFF334155)
                         ),
                         border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = Color(0xFFCBD5E1)
+                            enabled = true, selected = isSelected, borderColor = Color(0xFFCBD5E1)
                         )
                     )
                 }
@@ -473,9 +451,7 @@ fun BoardingService(
                             labelColor = Color(0xFF334155)
                         ),
                         border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = Color(0xFFCBD5E1)
+                            enabled = true, selected = isSelected, borderColor = Color(0xFFCBD5E1)
                         )
                     )
                 }
@@ -536,17 +512,12 @@ fun BoardingService(
                     }
 
                     DropdownMenu(
-                        expanded = showSortMenu,
-                        onDismissRequest = { showSortMenu = false }
-                    ) {
+                        expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                         sortOptions.forEach { (label, option) ->
-                            DropdownMenuItem(
-                                text = { Text(label, fontSize = 13.sp) },
-                                onClick = {
-                                    viewModel.onSortOptionSelect(option)
-                                    showSortMenu = false
-                                }
-                            )
+                            DropdownMenuItem(text = { Text(label, fontSize = 13.sp) }, onClick = {
+                                viewModel.onSortOptionSelect(option)
+                                showSortMenu = false
+                            })
                         }
                     }
                 }
@@ -571,9 +542,10 @@ fun BoardingService(
                             formattedDistance = row.formattedDistance,
                             onCallClick = { onCallClick(row.boarding.phone) },
                             onDirectionClick = {
-                                val destination = listOf(row.boarding.name, row.boarding.location)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(", ")
+                                val destination = listOf(
+                                    row.boarding.name,
+                                    row.boarding.location
+                                ).filter { it.isNotBlank() }.joinToString(", ")
                                 IntentUtils.openGoogleMapsDirections(context, destination)
                             },
                             onViewDetailsClick = {
@@ -584,8 +556,7 @@ fun BoardingService(
                                     uiState.petSummary
                                 )
                             },
-                            onVerificationClick = { onVerificationClick }
-                        )
+                            onVerificationClick = { verificationDialog = row.boarding })
                     }
                 }
             }
@@ -629,8 +600,7 @@ fun BoardingService(
                     onClick = {
                         viewModel.updateStayDetails(tempCheckIn, tempCheckOut, tempPet)
                         showEditStayDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlue)
+                    }, colors = ButtonDefaults.buttonColors(containerColor = DarkBlue)
                 ) {
                     Text("Apply")
                 }
@@ -638,6 +608,35 @@ fun BoardingService(
             dismissButton = {
                 TextButton(onClick = { showEditStayDialog = false }) {
                     Text("Cancel")
+                }
+            })
+    }
+    verificationDialog?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { verificationDialog = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (selected.isVerified) "Verified Boarding Facility" else "Unverified Listing",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkBlue,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (selected.isVerified) {
+                        "This boarding facility's accommodation details, address, and safety amenities have been verified by the VetCare Pass team."
+                    } else {
+                        "This boarding facility was auto-discovered nearby and is currently awaiting verification by the VetCare Pass team. Please call ahead to confirm kennel availability, rates, and vaccination requirements."
+                    },
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { verificationDialog = null }) {
+                    Text("Got it", color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -651,7 +650,7 @@ fun BoardingFacilityCard(
     onCallClick: () -> Unit,
     onDirectionClick: () -> Unit,
     onViewDetailsClick: () -> Unit,
-    onVerificationClick : () -> Unit
+    onVerificationClick: () -> Unit
 ) {
 //    val facility = row.boarding
     var cardImageModel by remember(row.id, row.primaryImageUrl) {
@@ -680,11 +679,9 @@ fun BoardingFacilityCard(
         shadowElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onViewDetailsClick() }
-    ) {
+            .clickable { onViewDetailsClick() }) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 1. Top Section: Square Salon Image + Title, Verified Pill, Services & Address
             Row(
@@ -704,8 +701,7 @@ fun BoardingFacilityCard(
                 )
 
                 Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Row 1: Salon Name + Verified / Not Verified Pill
                     Row(
@@ -723,9 +719,7 @@ fun BoardingFacilityCard(
                         )
 
                         VerificationBadge(
-                            isVerified = row.isVerified,
-                            onClick = onVerificationClick
-                        )
+                            isVerified = row.isVerified, onClick = { onVerificationClick() })
                     }
 
                     // Row 2: Services Offered (Teal accent)
@@ -784,10 +778,7 @@ fun BoardingFacilityCard(
                                 "${row.rating} (${row.reviewCount})"
                             } else {
                                 row.rating
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            }, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White
                         )
                     }
                 }
@@ -860,8 +851,7 @@ fun BoardingFacilityCard(
                     enabled = row.phone.isNotBlank(),
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(
-                        1.dp,
-                        if (row.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFFCBD5E1)
+                        1.dp, if (row.phone.isNotBlank()) Color(0xFF0F766E) else Color(0xFFCBD5E1)
                     ),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
@@ -929,11 +919,13 @@ fun BoardingFacilityCard(
         }
     }
 }
+
 private fun parseBoardingDistanceKm(distanceText: String): Double? {
     val clean = distanceText.trim().lowercase()
     if (clean.isBlank()) return null
-    val numeric = Regex("""(\d+(\.\d+)?)""").find(clean)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-        ?: return null
+    val numeric =
+        Regex("""(\d+(\.\d+)?)""").find(clean)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+            ?: return null
     return if (clean.contains("m") && !clean.contains("km")) {
         numeric / 1000.0
     } else {
