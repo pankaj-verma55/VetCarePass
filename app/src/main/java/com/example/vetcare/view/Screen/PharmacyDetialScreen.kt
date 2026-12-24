@@ -46,6 +46,7 @@ import com.example.vetcare.data.GroomingSalonItem
 import com.example.vetcare.data.PharmacyItem
 import com.example.vetcare.data.remote.places.GooglePlacePhotoResolver
 import com.example.vetcare.ui.theme.DarkBlue
+import com.example.vetcare.utils.DistanceUtils
 import com.example.vetcare.utils.IntentUtils
 import com.example.vetcare.utils.openWhatsAppChat
 import kotlinx.coroutines.launch
@@ -115,6 +116,12 @@ fun PharmacyDetailsScreen(
             resolvedImages = shop.galleryImages
         }
     }
+    val liveDistance = DistanceUtils.calculateDistanceKm(
+        userLat = uiState.userLocation?.latitude,
+        userLng = uiState.userLocation?.longitude,
+        clinicLat = shop.latitude,
+        clinicLng = shop.longitude
+    ) ?: shop.distanceKm.takeIf { it > 0.0 }
 
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
@@ -427,22 +434,35 @@ fun PharmacyDetailsScreen(
                                         )
                                     }
                                 }
-
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFF1F5F9)
-                                ) {
-                                    Text(
-                                        text = formattedDistance.ifBlank { "--KM Away" },
-                                        color = Color(0xFF1E3A5F),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(
-                                            horizontal = 6.dp,
-                                            vertical = 3.dp
+                                if (liveDistance != null && liveDistance > 0.0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFFF1F5F9)
+                                    ) {
+                                        Text(
+                                            text = String.format(java.util.Locale.US, "%.1f KM", liveDistance),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF334155),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                         )
-                                    )
+                                    }
                                 }
+//                                Surface(
+//                                    shape = RoundedCornerShape(6.dp),
+//                                    color = Color(0xFFF1F5F9)
+//                                ) {
+//                                    Text(
+//                                        text = formattedDistance.ifBlank { "--KM Away" },
+//                                        color = Color(0xFF1E3A5F),
+//                                        fontSize = 10.sp,
+//                                        fontWeight = FontWeight.SemiBold,
+//                                        modifier = Modifier.padding(
+//                                            horizontal = 6.dp,
+//                                            vertical = 3.dp
+//                                        )
+//                                    )
+//                                }
 
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),

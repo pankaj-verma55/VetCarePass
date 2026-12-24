@@ -85,6 +85,7 @@ import com.example.vetcare.data.remote.places.PlaceReviewSummary
 import com.example.vetcare.ui.theme.DarkBlue
 import com.example.vetcare.ui.theme.green
 import com.example.vetcare.ui.theme.red
+import com.example.vetcare.utils.DistanceUtils
 import com.example.vetcare.utils.IntentUtils
 import com.example.vetcare.utils.calculateTotalOpenDays
 import kotlin.collections.ifEmpty
@@ -125,6 +126,13 @@ fun FoodDetailsScreen(
             Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show()
         }
     }
+    val facility = uiState.selectedShop
+    val liveDistance = DistanceUtils.calculateDistanceKm(
+        userLat = uiState.userLocation?.latitude,
+        userLng = uiState.userLocation?.longitude,
+        clinicLat = facility?.latitude ?: 0.0,
+        clinicLng = facility?.longitude ?: 0.0
+    ) ?: facility?.distanceKm?.takeIf { it > 0.0 }
 
     fun openDirections(target: PetFoodItem) {
         val query = if (target.hasValidCoordinates) {
@@ -195,7 +203,7 @@ fun FoodDetailsScreen(
             }
         }
     }
-    val facility = uiState.selectedShop
+
 
     var verificationDialogSalon by remember { mutableStateOf<PetFoodItem?>(null) }
 
@@ -528,21 +536,17 @@ fun FoodDetailsScreen(
                                     }
                                 }
 
-                                val dist = facility?.distanceKm ?: 0.0
-                                if (dist > 0.0) {
+                                if (liveDistance != null && liveDistance >= 0.0) {
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = Color(0xFFF1F5F9)
                                     ) {
                                         Text(
-                                            text = String.format(java.util.Locale.US, "%.1f KM", dist),
-                                            color = DarkBlue,
+                                            text = String.format(java.util.Locale.US, "%.1f KM", liveDistance),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(
-                                                horizontal = 7.dp,
-                                                vertical = 4.dp
-                                            )
+                                            color = Color(0xFF334155),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                         )
                                     }
                                 }

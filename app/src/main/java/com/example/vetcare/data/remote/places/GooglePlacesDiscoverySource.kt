@@ -64,6 +64,18 @@ private val humanPharmacyBlocklist = listOf(
     "optical", "eyewear", "dental clinic"
 )
 
+private val petFoodKeywords = listOf(
+    "food", "feed", "feeds", "nutrition", "diet", "treats",
+    "supplies", "store", "shop", "mart", "world", "zone",
+    "house", "hub", "emporium", "bazaar", "corner", "accessories"
+)
+
+private val humanFoodBlocklist = listOf(
+    "grocery", "supermarket", "kirana", "restaurant", "cafe",
+    "bakery", "sweets", "dhaba", "hotel", "meat shop",
+    "butcher", "dairy", "vegetable", "fruit"
+)
+
 fun isPetBoardingPlace(placeName: String): Boolean {
     val hasPetWord = petSubjectKeywords.any { placeName.contains(it, ignoreCase = true) }
     val hasBoardingWord = boardingServiceKeywords.any { placeName.contains(it, ignoreCase = true) }
@@ -85,6 +97,12 @@ fun isPetPharmacyShop(placeName: String): Boolean {
     return hasPharmacyWord && hasPetWord && !isExcluded
 }
 
+fun isPetFoodShop(placeName: String): Boolean {
+    val hasPetWord = petSubjectKeywords.any { placeName.contains(it, ignoreCase = true) }
+    val hasFoodOrStoreWord = petFoodKeywords.any { placeName.contains(it, ignoreCase = true) }
+    val isHumanFoodStore = humanFoodBlocklist.any { placeName.contains(it, ignoreCase = true) }
+    return hasPetWord && hasFoodOrStoreWord && !isHumanFoodStore
+}
 class GooglePlacesDiscoverySource(
     private val apiKey: String
 ) : DiscoverySource {
@@ -549,7 +567,7 @@ class GooglePlacesDiscoverySource(
                 if (placeId.isBlank()) continue
 
                 val shopName = p.optJSONObject("displayName")?.optString("text", "").orEmpty()
-                if (!isPetPharmacyShop(shopName)) {
+                if (!isPetFoodShop(shopName)) {
                     Log.d("GooglePlaces", "Skipped non-pet-pharmacy entry: $shopName")
                     continue
                 }
@@ -574,6 +592,7 @@ class GooglePlacesDiscoverySource(
                         longitude = loc?.optDouble("longitude") ?: 0.0,
                         phone = p.optString("internationalPhoneNumber", ""),
                         rating = p.optDouble("rating", 4.5).toString(),
+                        hasHomeDelivery = p.optBoolean("hasHomeDelivery", false),
                         reviewCount = p.optInt("userRatingCount", 0),
                         openHours = p.optJSONObject("regularOpeningHours")
                             ?.optJSONArray("weekdayDescriptions")?.optString(0, "").orEmpty(),

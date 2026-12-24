@@ -287,7 +287,10 @@ class PetFoodViewModel(
             PetFoodWithDistance(
                 petFood = shop,
                 distanceKm = distKm,
-                formattedDistance = DistanceUtils.formatDistanceKm(distKm, "${shop.distanceKm} KM"),
+                formattedDistance = DistanceUtils.formatDistanceKm(
+                    distKm,
+                    if (shop.distanceKm > 0.0) "${shop.distanceKm} KM" else "--"
+                ),
                 isVerified = shop.isVerified,
                 isOpen = shop.isOpen
             )
@@ -522,6 +525,7 @@ class PetFoodViewModel(
             phone = phone,
             rating = rating,
             reviewCount = reviewCount,
+            hasHomeDelivery = hasHomeDelivery,
             distanceKm = computedKm,
             isOpen = isOpenNow,
             timings = openHours.ifBlank { "09:00 AM - 10:00 PM" },

@@ -478,6 +478,7 @@ fun PetFoodScreen(
                             val row = shop.petFood
                             PetFoodShopCard(
                                 shop = row,
+                                formattedDistance = shop.formattedDistance,
                                 onCallClick = {
                                     if (row.phone.isNotBlank()) {
                                         val dialIntent =
@@ -775,7 +776,7 @@ fun PetFoodShopCard(
                         Text(
                             text = when {
                                 formattedDistance.isBlank() -> "-- KM"
-//                                formattedDistance.contains("km", ignoreCase = true) -> formattedDistance
+                                formattedDistance.contains("km", ignoreCase = true) -> formattedDistance
                                 else -> "$formattedDistance KM"
                             },
                             fontSize = 11.sp,

@@ -10,6 +10,7 @@ data class DiscoverPetFoodShop(
     val longitude: Double,
     val phone: String,
     val rating: String,
+    val hasHomeDelivery : Boolean = false,
     val reviewCount: Int,
     val openHours: String,
     val isOpenNow: Boolean = true,
