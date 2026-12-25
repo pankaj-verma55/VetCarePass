@@ -46,7 +46,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vetcare.ViewModel.ClinicWithDistance
 import com.example.vetcare.ViewModel.VeterinaryViewModel
+import com.example.vetcare.data.ServiceType
+import com.example.vetcare.data.dummyBlogPosts
 import com.example.vetcare.ui.theme.DarkBlue
+import com.example.vetcare.view.Screen.BlogDetailScreen
 import com.example.vetcare.view.Screen.ClinicDetailsScreen
 import com.example.vetcare.view.Screen.GroomingDetailsScreen1
 import com.example.vetcare.view.Screen.PetFoodScreen
@@ -111,11 +114,15 @@ fun AppNavigation(
 //                onDoctorClick = { selectedVet ->
 //                    navController.navigate(Screen.Appointment.createRoute(selectedVet.id))
 //                },
-                onDoctorClick = { selectedVet ->
-                    val targetId = selectedVet.id.ifBlank { selectedVet.placeId }
-                    if (targetId.isNotBlank()) {
-                        navController.navigate(Screen.ClinicDetails.createRoute(targetId))
-                    }
+                onDoctorClick = {
+
+//                    val targetId = selectedVet.id.ifBlank { selectedVet.placeId }
+//                    if (targetId.isNotBlank()) {
+//                        navController.navigate(Screen.ClinicDetails.createRoute(targetId))
+//                    }
+                },
+                onBlogClick ={
+                    navController.navigate(Screen.BlogDetail.createRoute(it.id))
                 },
                 onAddDoctor = {
                     navController.navigate(Screen.AddClinic.route)
@@ -140,6 +147,40 @@ fun AppNavigation(
                 },
                 onNotification = {
                     navController.navigate(Screen.Notification.route)
+                },
+                onNearbyItemClick = { item ->
+                    val targetId = item.id.trim()
+                    if (targetId.isBlank()) return@DashBoardScreen
+                    when (item.type) {
+                        ServiceType.CLINIC -> navController.navigate(
+                            Screen.ClinicDetails.createRoute(
+                                targetId
+                            )
+                        )
+
+                        ServiceType.FOOD -> {
+                            petFoodViewModel.selectShopById(targetId)
+                            navController.navigate(Screen.FoodItemDetail.createRoute(targetId))
+                        }
+
+                        ServiceType.PHARMA -> navController.navigate(
+                            Screen.PharmacyIemDetail.createRoute(
+                                targetId
+                            )
+                        )
+
+                        ServiceType.BOARDING -> navController.navigate(
+                            Screen.BoardingDetail.createRoute(
+                                targetId
+                            )
+                        )
+
+                        ServiceType.GROOMING -> navController.navigate(
+                            Screen.GroomingDetail.createRoute(
+                                targetId
+                            )
+                        )
+                    }
                 }
 
             )
@@ -406,10 +447,38 @@ fun AppNavigation(
             VeterinaryNearYou(
                 viewModel = homeViewModel,
                 onBackClick = { navController.popBackStack() },
-                onDoctorClick = { selectedVet ->
-                    val targetId = selectedVet.id.ifBlank { selectedVet.placeId }
-                    if (targetId.isNotBlank()) {
-                        navController.navigate(Screen.Appointment.createRoute(targetId))
+                onNearbyItemClick = { item ->
+                    val targetId = item.id.trim()
+                    if (targetId.isBlank()) return@VeterinaryNearYou
+                    when (item.type) {
+                        ServiceType.CLINIC -> navController.navigate(
+                            Screen.ClinicDetails.createRoute(
+                                targetId
+                            )
+                        )
+
+                        ServiceType.FOOD -> {
+                            petFoodViewModel.selectShopById(targetId)
+                            navController.navigate(Screen.FoodItemDetail.createRoute(targetId))
+                        }
+
+                        ServiceType.PHARMA -> navController.navigate(
+                            Screen.PharmacyIemDetail.createRoute(
+                                targetId
+                            )
+                        )
+
+                        ServiceType.BOARDING -> navController.navigate(
+                            Screen.BoardingDetail.createRoute(
+                                targetId
+                            )
+                        )
+
+                        ServiceType.GROOMING -> navController.navigate(
+                            Screen.GroomingDetail.createRoute(
+                                targetId
+                            )
+                        )
                     }
                 }
             )
@@ -484,6 +553,20 @@ fun AppNavigation(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Color(0xFF0F766E))
                 }
+            }
+        }
+        composable(
+            route = Screen.BlogDetail.route,
+            arguments = listOf(navArgument("blogId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val blogId = backStackEntry.arguments?.getString("blogId").orEmpty()
+            val post = dummyBlogPosts.firstOrNull { it.id == blogId }
+
+            if (post != null) {
+                BlogDetailScreen(
+                    post = post,
+                    onBackClick = { navController.popBackStack() }
+                )
             }
         }
 

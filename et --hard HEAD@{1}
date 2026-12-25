@@ -1,0 +1,77 @@
+[33mb15dd08[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/dev/dashboarditem[m[33m, [m[1;31morigin/feature/dev/uichange[m[33m, [m[1;32mfeature/dev/uichange[m[33m)[m HEAD@{0}: checkout: moving from feature/dev/uichange to feature/dev/dashboarditem
+[33mb15dd08[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/dev/dashboarditem[m[33m, [m[1;31morigin/feature/dev/uichange[m[33m, [m[1;32mfeature/dev/uichange[m[33m)[m HEAD@{1}: commit: all five module completed now
+[33mdcdceab[m HEAD@{2}: commit: all five module completed now
+[33m1a68dd9[m HEAD@{3}: commit: Pharmacy fully complete done
+[33mf2d2128[m HEAD@{4}: commit: boarding, clinic, gromming fully complete done
+[33m10ba53f[m[33m ([m[1;31morigin/main[m[33m, [m[1;32mmain[m[33m)[m HEAD@{5}: checkout: moving from main to feature/dev/uichange
+[33m10ba53f[m[33m ([m[1;31morigin/main[m[33m, [m[1;32mmain[m[33m)[m HEAD@{6}: merge origin/main: Fast-forward
+[33m177d274[m[33m ([m[1;31morigin/feature/dev/food[m[33m, [m[1;32mfeature/dev/food[m[33m)[m HEAD@{7}: pull --no-stat -v --progress origin feature/dev/food: Fast-forward
+[33mc2b6e4f[m HEAD@{8}: checkout: moving from feature/dev/food to main
+[33m177d274[m[33m ([m[1;31morigin/feature/dev/food[m[33m, [m[1;32mfeature/dev/food[m[33m)[m HEAD@{9}: commit: food sectoin done
+[33mc2b6e4f[m HEAD@{10}: checkout: moving from main to feature/dev/food
+[33mc2b6e4f[m HEAD@{11}: merge origin/main: Fast-forward
+[33m85e5a5f[m[33m ([m[1;31morigin/feature/dev/boarding[m[33m, [m[1;32mfeature/dev/boarding[m[33m)[m HEAD@{12}: checkout: moving from feature/dev/pharma to main
+[33m13d1eba[m[33m ([m[1;31morigin/feature/dev/pharma[m[33m, [m[1;32mfeature/dev/pharma[m[33m)[m HEAD@{13}: commit: Pharma completed full
+[33m85e5a5f[m[33m ([m[1;31morigin/feature/dev/boarding[m[33m, [m[1;32mfeature/dev/boarding[m[33m)[m HEAD@{14}: checkout: moving from main to feature/dev/pharma
+[33m85e5a5f[m[33m ([m[1;31morigin/feature/dev/boarding[m[33m, [m[1;32mfeature/dev/boarding[m[33m)[m HEAD@{15}: pull --no-stat -v --progress origin feature/dev/boarding: Fast-forward
+[33m44473e5[m HEAD@{16}: checkout: moving from main to main
+[33m44473e5[m HEAD@{17}: branch: Reset to origin/main
+[33m44473e5[m HEAD@{18}: checkout: moving from feature/dev/boarding to main
+[33m85e5a5f[m[33m ([m[1;31morigin/feature/dev/boarding[m[33m, [m[1;32mfeature/dev/boarding[m[33m)[m HEAD@{19}: commit: boarding completed full
+[33m3a00d7c[m HEAD@{20}: commit: boarding completed half
+[33m44473e5[m HEAD@{21}: checkout: moving from main to feature/dev/boarding
+[33m44473e5[m HEAD@{22}: merge origin/main: Fast-forward
+[33m735646b[m[33m ([m[1;31morigin/feature/dev/clinic_issue[m[33m, [m[1;32mfeature/dev/clinic_issue[m[33m)[m HEAD@{23}: checkout: moving from feature/dev/gromming to main
+[33mf59cf87[m[33m ([m[1;31morigin/feature/dev/gromming[m[33m, [m[1;32mfeature/dev/gromming[m[33m)[m HEAD@{24}: commit: Gromming Screen Fully done
+[33m712f991[m HEAD@{25}: commit: discoveredGrooming
+[33m3f00cf6[m HEAD@{26}: commit: groomig viewModel
+[33m9477e6e[m HEAD@{27}: commit: app navigation
+[33m735646b[m[33m ([m[1;31morigin/feature/dev/clinic_issue[m[33m, [m[1;32mfeature/dev/clinic_issue[m[33m)[m HEAD@{28}: reset: moving to HEAD
+[33m735646b[m[33m ([m[1;31morigin/feature/dev/clinic_issue[m[33m, [m[1;32mfeature/dev/clinic_issue[m[33m)[m HEAD@{29}: checkout: moving from main to feature/dev/gromming
+[33m735646b[m[33m ([m[1;31morigin/feature/dev/clinic_issue[m[33m, [m[1;32mfeature/dev/clinic_issue[m[33m)[m HEAD@{30}: pull --no-stat -v --progress origin feature/dev/clinic_issue: Fast-forward
+[33m2def738[m[33m ([m[1;31morigin/feature/dev/clinic[m[33m, [m[1;32mfeature/dev/clinic[m[33m)[m HEAD@{31}: checkout: moving from feature/dev/clinic_issue to main
+[33m735646b[m[33m ([m[1;31morigin/feature/dev/clinic_issue[m[33m, [m[1;32mfeature/dev/clinic_issue[m[33m)[m HEAD@{32}: commit: new build release-notes.txt becouse clinic section fully completed
+[33m1d522a8[m HEAD@{33}: commit: clinic almost done
+[33mc9ca41e[m HEAD@{34}: commit: image coming
+[33m4544de1[m HEAD@{35}: commit: image coming
+[33mece2582[m HEAD@{36}: commit: image coming
+[33m341d259[m HEAD@{37}: commit: image street view
+[33m2def738[m[33m ([m[1;31morigin/feature/dev/clinic[m[33m, [m[1;32mfeature/dev/clinic[m[33m)[m HEAD@{38}: checkout: moving from main to feature/dev/clinic_issue
+[33m2def738[m[33m ([m[1;31morigin/feature/dev/clinic[m[33m, [m[1;32mfeature/dev/clinic[m[33m)[m HEAD@{39}: pull --no-stat -v --progress origin feature/dev/clinic: Fast-forward
+[33m35c8515[m[33m ([m[1;31morigin/feature/dev/services[m[33m, [m[1;32mfeature/dev/services[m[33m)[m HEAD@{40}: checkout: moving from feature/dev/clinic to main
+[33m2def738[m[33m ([m[1;31morigin/feature/dev/clinic[m[33m, [m[1;32mfeature/dev/clinic[m[33m)[m HEAD@{41}: commit: Dashboard CityName Show
+[33mab9b3d3[m HEAD@{42}: commit: Fix gradlew execute permission in CI
+[33md7461ff[m HEAD@{43}: commit: Enable automated Firebase App Distribution CI/CD
+[33m754de3e[m HEAD@{44}: commit: Dashboard CityName Show
+[33m102bc1b[m HEAD@{45}: commit: issue fix and add 20 km radius to search clinic.
+[33m5d866d3[m HEAD@{46}: commit: clinic data fetch
+[33m21f79f6[m HEAD@{47}: commit: clinic location add
+[33m35c8515[m[33m ([m[1;31morigin/feature/dev/services[m[33m, [m[1;32mfeature/dev/services[m[33m)[m HEAD@{48}: checkout: moving from main to feature/dev/clinic
+[33m35c8515[m[33m ([m[1;31morigin/feature/dev/services[m[33m, [m[1;32mfeature/dev/services[m[33m)[m HEAD@{49}: pull --no-stat -v --progress origin feature/dev/services: Fast-forward
+[33m9e15aea[m HEAD@{50}: checkout: moving from feature/dev/services to main
+[33m35c8515[m[33m ([m[1;31morigin/feature/dev/services[m[33m, [m[1;32mfeature/dev/services[m[33m)[m HEAD@{51}: commit: service grooming issue fix
+[33m2b7bb5f[m HEAD@{52}: commit: service grooming issue fix
+[33m979e161[m HEAD@{53}: commit: issue fix from boading, pharmacy food etc
+[33m759a93d[m HEAD@{54}: commit: service clinic part done
+[33m829c186[m HEAD@{55}: commit: service screen issue need to fix
+[33mdab295f[m HEAD@{56}: commit: service screen added
+[33mbc169d6[m HEAD@{57}: commit: service screen added
+[33m9e15aea[m HEAD@{58}: checkout: moving from main to feature/dev/services
+[33m9e15aea[m HEAD@{59}: reset: moving to HEAD
+[33m9e15aea[m HEAD@{60}: merge origin/main: Fast-forward
+[33m637a30d[m[33m ([m[1;31morigin/feature/dev/firebase[m[33m, [m[1;32mfeature/dev/firebase[m[33m)[m HEAD@{61}: checkout: moving from feature/dev/ui to main
+[33m074ad14[m[33m ([m[1;31morigin/feature/dev/ui[m[33m, [m[1;32mfeature/dev/ui[m[33m)[m HEAD@{62}: commit: All services data come from firebase
+[33m916a6f4[m HEAD@{63}: commit: All service button working fine
+[33m8699a68[m HEAD@{64}: commit: Gromming screen detail item done
+[33mb9093c6[m HEAD@{65}: commit: boarding screen detail item done
+[33mb5733f2[m HEAD@{66}: commit: pharmacy screen detail item done
+[33m67b0057[m HEAD@{67}: commit: food deital screen added
+[33m4fe06fa[m HEAD@{68}: commit: Notification Screen Added
+[33m65a4f8f[m HEAD@{69}: commit: all services working fine
+[33m7469e9b[m HEAD@{70}: commit: food or veterinary near me
+[33m15046f1[m HEAD@{71}: pull --no-stat -v --progress origin main: Merge made by the 'ort' strategy.
+[33m637a30d[m[33m ([m[1;31morigin/feature/dev/firebase[m[33m, [m[1;32mfeature/dev/firebase[m[33m)[m HEAD@{72}: checkout: moving from main to feature/dev/ui
+[33m637a30d[m[33m ([m[1;31morigin/feature/dev/firebase[m[33m, [m[1;32mfeature/dev/firebase[m[33m)[m HEAD@{73}: pull --no-stat -v --progress origin feature/dev/firebase: Fast-forward
+[33m1ca639e[m HEAD@{74}: checkout: moving from feature/dev/firebase to main
+[33m637a30d[m[33m ([m[1;31morigin/feature/dev/firebase[m[33m, [m[1;32mfeature/dev/firebase[m[33m)[m HEAD@{75}: commit: design and color
+[33md

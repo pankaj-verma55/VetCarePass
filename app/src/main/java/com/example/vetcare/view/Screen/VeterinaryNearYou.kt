@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.data.FirestoreClinicItem
+import com.example.vetcare.data.NearbyServiceItem
 import kotlin.collections.filter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,7 +28,7 @@ fun VeterinaryNearYou(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
     onBackClick: () -> Unit = {},
-    onDoctorClick: (FirestoreClinicItem) -> Unit = {}
+    onNearbyItemClick: (NearbyServiceItem) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
@@ -120,35 +121,12 @@ fun VeterinaryNearYou(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(
-                    items = filteredClinics,
-                    key = { it.id }
-                ) { clinic ->
-                    // 3. Pass the single `clinic` item and map it to VetDoctor on click
-                    FirestoreClinicCard(
-                        clinic = clinic,
-                        onCardClick = {
-                            onDoctorClick(
-                                FirestoreClinicItem(
-                                    id = clinic.id,
-                                    name = clinic.name,
-                                    specialty = clinic.specialty,
-                                    rating = clinic.rating,
-                                    distance = clinic.distance,
-                                    phone = clinic.phone,
-                                    direction = clinic.direction.ifBlank { clinic.address },
-                                    experience = clinic.experience,
-                                    about = clinic.about,
-                                    openDays = clinic.openDays,
-                                    openHours = clinic.openHours,
-                                    placeId = clinic.placeId,
-                                    address = clinic.address,
-                                    latitude = clinic.latitude,
-                                    longitude = clinic.longitude,
-                                    avatarBgHex = clinic.avatarBgHex,
-                                    imageUrl = clinic.imageUrl,
-                                )
-                            )
-                        }
+                    items = uiState.nearbyAllWithin20Km.take(20),
+                    key = { "${it.type.name}_${it.id}" }
+                ) { item ->
+                    NearbyServiceCard(
+                        item = item,
+                        onCardClick = { onNearbyItemClick(item) }
                     )
                 }
             }
