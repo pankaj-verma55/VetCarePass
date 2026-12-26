@@ -44,6 +44,7 @@ import com.example.vetcare.data.BlogPost
 import java.util.Locale
 import android.net.Uri
 import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 
 @Composable
@@ -160,11 +161,18 @@ fun BlogDetailScreen(
     fun openFullArticle() {
         val safeUrl = post.sourceUrl.trim()
         if (!safeUrl.startsWith("http://") && !safeUrl.startsWith("https://")) return
+        val uri = Uri.parse(safeUrl)
         try {
-            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl))
-            context.startActivity(browserIntent)
+            CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .build()
+                .launchUrl(context, uri)
         } catch (_: Exception) {
-            Toast.makeText(context, "No browser found to open this article.", Toast.LENGTH_SHORT).show()
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: Exception) {
+                Toast.makeText(context, "No browser found to open this article.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
