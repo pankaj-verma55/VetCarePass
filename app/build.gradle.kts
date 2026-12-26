@@ -11,6 +11,13 @@ val localProperties = Properties().apply {
         file.inputStream().use { load(it) }
     }
 }
+// app/build.gradle.kts (under defaultConfig)
+val rawNewsApiKey: String = localProperties.getProperty("NEWS_API_KEY")
+    ?: System.getenv("NEWS_API_KEY")
+    ?: ""
+val newsApiKey: String = rawNewsApiKey.trim().removeSurrounding("\"")
+//val newsApiKey: String = localProperties.getProperty("NEWSCATCHER_API_KEY") ?: ""
+
 val mapsApiKey: String = localProperties.getProperty("MAPS_API_KEY") ?: ""
 
 fun readReleaseVersionName(file: File): String? {
@@ -41,6 +48,7 @@ android {
 
         // Generates BuildConfig.MAPS_API_KEY
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
+        buildConfigField("String", "NEWS_API_KEY", "\"$newsApiKey\"")
 
         val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = buildNum
@@ -105,4 +113,8 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation("com.google.android.gms:play-services-location:21.3.0")
+
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 }

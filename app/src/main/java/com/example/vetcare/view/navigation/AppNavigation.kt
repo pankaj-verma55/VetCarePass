@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.vetcare.ViewModel.BlogViewModel
 import com.example.vetcare.ViewModel.ClinicWithDistance
 import com.example.vetcare.ViewModel.VeterinaryViewModel
 import com.example.vetcare.data.ServiceType
@@ -70,6 +71,8 @@ fun AppNavigation(
     val petfoodUiState by petFoodViewModel.uiState.collectAsState()
     val boardingViewModel: BoardingViewModel = viewModel()
     val veterinaryViewModel: VeterinaryViewModel = viewModel()
+    val blogViewModel: BlogViewModel = viewModel()
+
     NavHost(
         navController = navController,
         startDestination = Screen.Onboarding.route
@@ -121,8 +124,12 @@ fun AppNavigation(
 //                        navController.navigate(Screen.ClinicDetails.createRoute(targetId))
 //                    }
                 },
-                onBlogClick ={
-                    navController.navigate(Screen.BlogDetail.createRoute(it.id))
+                blogViewModel = blogViewModel,
+
+                onBlogClick = { post ->
+                    if (post.id.isNotBlank()) {
+                        navController.navigate(Screen.BlogDetail.createRoute(post.id))
+                    }
                 },
                 onAddDoctor = {
                     navController.navigate(Screen.AddClinic.route)
@@ -560,13 +567,23 @@ fun AppNavigation(
             arguments = listOf(navArgument("blogId") { type = NavType.StringType })
         ) { backStackEntry ->
             val blogId = backStackEntry.arguments?.getString("blogId").orEmpty()
-            val post = dummyBlogPosts.firstOrNull { it.id == blogId }
+            val blogState by blogViewModel.uiState.collectAsStateWithLifecycle()
+            val post = remember(blogState.blogs, blogId) {
+                blogState.blogs.firstOrNull { it.id == blogId }
+            }
 
             if (post != null) {
                 BlogDetailScreen(
                     post = post,
                     onBackClick = { navController.popBackStack() }
                 )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color(0xFF0F766E))
+                }
             }
         }
 

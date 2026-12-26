@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.vetcare.R
+import com.example.vetcare.ViewModel.BlogViewModel
 import com.example.vetcare.ViewModel.HomeUiState
 import com.example.vetcare.ViewModel.HomeViewModel
 import com.example.vetcare.data.BlogPost
@@ -71,6 +72,7 @@ fun DashBoardScreen(
     onSeeAllServicesClick: () -> Unit = {},
     onSeeAllVeterinaryClick: () -> Unit = {},
     onDoctorClick: () -> Unit = {},
+    blogViewModel: BlogViewModel = viewModel(),
     onBlogClick: (BlogPost) -> Unit = {},
     onNearbyItemClick: (NearbyServiceItem) -> Unit = {},
     onAddDoctor: () -> Unit = {},
@@ -417,7 +419,11 @@ fun DashBoardScreen(
             1 -> {
                 BlogScreen(
                     modifier = Modifier.padding(paddingValues),
-                    onNotificationClick = onDoctorClick,
+                    viewModel = blogViewModel,
+                    city = uiState.userLocation?.city,
+                    state = uiState.userLocation?.state,
+                    countryCode = "IN",
+                    onNotificationClick = onNotification,
                     onPostClick = { post -> onBlogClick(post) }
                 )
 //                MessageScreen(

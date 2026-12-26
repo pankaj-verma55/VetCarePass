@@ -27,6 +27,7 @@ data class UserGeoLocation(
     val latitude: Double,
     val longitude: Double,
     val city: String = "",
+    val state: String = "",
     val displayLabel: String = ""
 )
 

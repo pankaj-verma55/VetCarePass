@@ -11,6 +11,7 @@ data class BlogPost(
     val authorSpecialty: String = "",
     val authorAvatarUrl: String = "",
     val imageUrl: String = "",
+    val sourceUrl: String = "",
     val publishedDate: String = "",
     val readTimeMinutes: Int = 5,
     val likeCount: String = "0",
